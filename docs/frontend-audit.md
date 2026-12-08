@@ -57,3 +57,12 @@ Separate release handoff from the outage test. Local server diagnostics included
 | 4. Harden and polish | **F11–F13.** Build stable loading and retry states, check React Bits and overlay motion, then update the icon and copy. Use `$impeccable optimize` followed by `$impeccable polish`. | Run lint, the production build, and the local smoke test. Reproduce and recover from an outage, run reduced-motion and keyboard checks, compare browser timings, and rerun `$impeccable audit` against the same states. |
 
 Contrast, target-size, and reflow references: [WCAG non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html), [WCAG target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+
+## Fix verification
+
+- The shared control border measures 4.92:1 against the light card and 4.61:1 against the dark card. The period check and underline are independent of the selected fill.
+- Local Chromium checks found no page or table overflow at the original eight viewport widths. The 320px table shows Lead, Stage, and Received. The four mobile header controls measure 44px high.
+- A failed login preserved the entered email and returned focus to the cleared password field. Closing mobile navigation restored focus to its trigger. Navigating to Leads and opening a streamed detail page focused the corresponding heading.
+- The smoke test covers 7-day and 30-day cohorts, sample versus verified conversions, lead details, and cross-workspace access. The new Leads surface is read-only.
+- Stopping the local database showed the PAI outage screen. After restoring the database, Retry reopened the same record. Session database parameters are excluded from the configured auth logger and the workspace error propagated to Next.js.
+- Count Up now renders only the integer update behavior PAI uses. The build emitted about 61 kB less uncompressed JavaScript across all static chunks than the audited build. This is a build-size comparison, not a browser performance result. Physical-device, additional-engine, and screen-reader verification remain open.

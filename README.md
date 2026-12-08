@@ -35,4 +35,4 @@ The seed adds five labeled sample leads and a simulated Demat onboarding convers
 
 Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build`. To exercise authentication, workspace switching, the seed, and database tenant constraints, run `node scripts/smoke.mjs` with `BETTER_AUTH_URL` and `DATABASE_URL` pointing to a running local app and a disposable migrated database. The smoke test creates sample accounts and workspaces.
 
-Lead management, campaigns, agents, the inbox, calls, and workflows still need their operational screens. External providers are disconnected.
+Leads can be browsed and opened within the active workspace. Lead mutations, campaigns, agents, the inbox, calls, and workflows still need their operational screens. External providers are disconnected.

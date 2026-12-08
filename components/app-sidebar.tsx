@@ -4,33 +4,27 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity, BarChart3, Bot, Cable, GitBranch, LayoutDashboard,
-  Megaphone, MessageSquare, Phone, Settings, Users, type LucideIcon,
+  Megaphone, MessageSquare, Phone, Settings, Users,
 } from "lucide-react";
+import { navigation } from "@/lib/workspace-navigation";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar";
 
-const groups: { name: string; items: [string, string, LucideIcon][] }[] = [
-  { name: "Workspace", items: [
-    ["Overview", "overview", LayoutDashboard], ["Leads", "leads", Users],
-    ["Conversations", "conversations", MessageSquare], ["Calls", "calls", Phone],
-  ] },
-  { name: "Automation", items: [
-    ["Campaigns", "campaigns", Megaphone], ["AI Agents", "agents", Bot], ["Workflows", "workflows", GitBranch],
-  ] },
-  { name: "Intelligence", items: [["Analytics", "analytics", BarChart3]] },
-  { name: "Administration", items: [["Integrations", "integrations", Cable], ["Settings", "settings", Settings]] },
-];
-
-export function sectionTitle(section: string) {
-  return groups.flatMap(({ items }) => items).find(([, slug]) => slug === section)?.[0] ?? "Workspace";
-}
+const icons = {
+  overview: LayoutDashboard, leads: Users, conversations: MessageSquare, calls: Phone,
+  campaigns: Megaphone, agents: Bot, workflows: GitBranch, analytics: BarChart3,
+  integrations: Cable, settings: Settings,
+};
 
 export function AppSidebar() {
   const [, section] = usePathname().split("/");
-  const { setOpenMobile } = useSidebar();
-  const closeMobile = () => setOpenMobile(false);
+  const { setOpenMobile, closeMobileForNavigation } = useSidebar();
+  function closeMobile(slug: string) {
+    if (slug === section) setOpenMobile(false);
+    else closeMobileForNavigation();
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -38,7 +32,7 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip="PAI overview">
-              <Link href="/overview" onClick={closeMobile} aria-label="PAI (Paytm AI) overview">
+              <Link href="/overview" onNavigate={() => closeMobile("overview")} aria-label="PAI (Paytm AI) overview">
                 <span className="brand-mark"><Activity /></span>
                 <span className="font-semibold group-data-[collapsible=icon]:hidden">PAI</span>
               </Link>
@@ -48,21 +42,32 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main navigation">
-          {groups.map(({ name, items }) => (
+          {navigation.map(({ name, items }) => (
             <SidebarGroup key={name}>
               <SidebarGroupLabel>{name}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {items.map(([label, slug, Icon]) => (
-                    <SidebarMenuItem key={slug}>
-                      <SidebarMenuButton asChild isActive={section === slug} tooltip={label}>
-                        <Link href={"/" + slug} onClick={closeMobile} aria-label={label}
-                          aria-current={section === slug ? "page" : undefined}>
-                          <Icon /><span>{label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                  {items.map(({ label, slug, available }) => {
+                    const Icon = icons[slug];
+                    return (
+                      <SidebarMenuItem key={slug}>
+                        {available ? (
+                          <SidebarMenuButton asChild isActive={section === slug} tooltip={label}>
+                            <Link href={"/" + slug} onNavigate={() => closeMobile(slug)} aria-label={label}
+                              aria-current={section === slug ? "page" : undefined}>
+                              <Icon /><span>{label}</span>
+                            </Link>
+                          </SidebarMenuButton>
+                        ) : (
+                          <SidebarMenuButton asChild tooltip={label + " · Coming soon"}>
+                            <span aria-disabled="true">
+                              <Icon /><span>{label}<span className="sr-only">, coming soon</span></span>
+                            </span>
+                          </SidebarMenuButton>
+                        )}
+                      </SidebarMenuItem>
+                    );
+                  })}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

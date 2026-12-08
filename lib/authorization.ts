@@ -7,7 +7,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { member, organization } from "@/db/schema";
 
-export const getWorkspaceAccess = cache(async () => {
+async function readWorkspaceAccess() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
 
@@ -25,6 +25,15 @@ export const getWorkspaceAccess = cache(async () => {
     memberships,
     active: memberships.find(({ id }) => id === session.session.activeOrganizationId),
   };
+}
+
+export const getWorkspaceAccess = cache(async () => {
+  try {
+    return await readWorkspaceAccess();
+  } catch {
+    // Database and Better Auth errors can contain bound session query parameters.
+    throw new Error("Workspace access is temporarily unavailable");
+  }
 });
 
 export async function requireOrganization() {

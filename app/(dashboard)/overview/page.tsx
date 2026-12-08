@@ -2,115 +2,105 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowUpRight, Building2, Inbox, Info } from "lucide-react";
 import { getOverview } from "@/features/overview/data";
-import { PeriodSwitch } from "@/features/overview/period-switch";
+import { OverviewFrame } from "@/features/overview/period-switch";
 import { MetricValue } from "@/features/overview/metric-value";
+import { LeadTable } from "@/features/leads/lead-table";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import Loading from "../loading";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const milestones = [
-  ["Received", ["new", "contacted", "engaged", "qualified", "onboarding_started", "onboarding_completed"]],
-  ["Contacted", ["contacted", "engaged", "qualified", "onboarding_started", "onboarding_completed"]],
-  ["Qualified", ["qualified", "onboarding_started", "onboarding_completed"]],
-  ["Onboarding started", ["onboarding_started", "onboarding_completed"]],
-  ["Onboarding completed", ["onboarding_completed"]],
+const stages = [
+  ["Contacted", "contacted"],
+  ["Qualified", "qualified"],
+  ["Onboarding started", "onboarding_started"],
+  ["Onboarding completed", "onboarding_completed"],
 ] as const;
-
-const formatDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const label = (value: string) => value.replaceAll("_", " ");
-
+const progression = ["new", "contacted", "engaged", "qualified", "onboarding_started", "onboarding_completed"];
+const countFormat = new Intl.NumberFormat("en-IN");
+const percentFormat = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 1 });
 type OverviewProps = { searchParams: Promise<{ period?: string | string[] }> };
 
-async function OverviewContent({ searchParams }: OverviewProps) {
-  const { period } = await searchParams;
-  const days = period === "7" ? 7 : 30;
-  const data = await getOverview(days);
+function OverviewSkeleton() {
+  return (
+    <div role="status" aria-label="Loading overview" className="overview-skeleton">
+      <Skeleton className="h-44" /><Skeleton className="h-20" /><Skeleton className="h-56" />
+    </div>
+  );
+}
 
+async function OverviewContent({ days }: { days: 7 | 30 }) {
+  const data = await getOverview(days);
   if (!data) return (
     <WorkspaceEmpty icon={<Building2 />} title="Set up your workspace"
-      description="Use the workspace menu in the top bar to create an organization or select one you belong to." />
+      description="Use the workspace menu in the top bar to create or select a workspace." />
   );
 
-  const verifiedRate = data.total ? data.verified / data.total : 0;
-  const metrics = [
-    ["New leads", data.total],
-    ["Completed calls", data.callCount],
-    ["Active campaigns", data.campaignCount],
-    ["Verified conversion rate", data.total ? new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 1 }).format(verifiedRate) : "—"],
-  ] as const;
+  const milestones = [
+    { title: "Received", total: data.total },
+    ...stages.map(([title, key]) => ({
+      title,
+      total: data.stages.filter(({ status }) => progression.indexOf(status) >= progression.indexOf(key))
+        .reduce((sum, stage) => sum + stage.total, 0),
+    })),
+  ];
+  const verifiedRate = data.realTotal ? percentFormat.format(data.verified / data.realTotal) : "—";
 
   return (
-    <>
-      <div className="overview-toolbar">
-        <p>{data.organizationName}</p>
-        <PeriodSwitch days={days} />
-      </div>
-      <Card aria-labelledby="pipeline-heading">
+    <div className="overview-content">
+      <Card size="sm" aria-labelledby="pipeline-heading">
         <CardHeader>
           <CardTitle><h2 id="pipeline-heading">Onboarding pipeline</h2></CardTitle>
-          <CardDescription>Leads received in the last {days} days, by current stage.</CardDescription>
+          <CardDescription>
+            Leads received in the last {days} days. Each step counts leads at or beyond that stage.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pipeline-frame">
           <ol className="pipeline">
-            {milestones.map(([title, statuses], index) => {
-              const total = index === 0 ? data.total : data.stages
-                .filter(({ status }) => (statuses as readonly string[]).includes(status))
-                .reduce((sum, stage) => sum + stage.total, 0);
-              return (
-                <li key={title}>
-                  <span className="pipeline-step">{index + 1}</span>
-                  <span>{title}</span>
-                  <strong><MetricValue value={total} /></strong>
-                </li>
-              );
-            })}
+            {milestones.map(({ title, total }, index) => (
+              <li key={title}>
+                <span className="pipeline-step" aria-hidden="true">{index + 1}</span>
+                <span>{title}</span>
+                <strong><MetricValue value={total} /></strong>
+              </li>
+            ))}
           </ol>
         </CardContent>
       </Card>
-      <dl className="metric-strip">
-        {metrics.map(([name, value]) => (
-          <div key={name}><dt>{name}</dt><dd>{typeof value === "number" ? <MetricValue value={value} /> : value}</dd></div>
-        ))}
-      </dl>
-      <Card aria-labelledby="recent-heading">
+
+      <div className="overview-metrics">
+        <section aria-label={`Results for the last ${days} days`}>
+          <dl className="metric-strip">
+            <div><dt>Completed calls</dt><dd><MetricValue value={data.callCount} /></dd></div>
+            <div>
+              <dt>Verified conversion rate</dt><dd>{verifiedRate}</dd>
+              <dd className="metric-detail">
+                {data.realTotal ? `${countFormat.format(data.verified)} of ${countFormat.format(data.realTotal)} eligible leads`
+                  : "No eligible leads"}
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-label="Live workspace snapshot">
+          <dl className="metric-strip snapshot">
+            <div><dt>Active campaigns now</dt><dd><MetricValue value={data.campaignCount} /></dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <Card size="sm" aria-labelledby="recent-heading">
         <CardHeader>
           <CardTitle><h2 id="recent-heading">Recent leads</h2></CardTitle>
-          <CardDescription>Latest acquisitions in the selected period.</CardDescription>
           <CardAction>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/leads">Leads <ArrowUpRight data-icon="inline-end" /></Link>
+            <Button asChild variant="outline" size="sm" className="mobile-tap">
+              <Link href="/leads">View leads <ArrowUpRight data-icon="inline-end" /></Link>
             </Button>
           </CardAction>
         </CardHeader>
         <CardContent>
-          {data.recent.length > 0 ? (
-            <Table aria-labelledby="recent-heading">
-              <TableHeader>
-                <TableRow>{["Lead", "Product", "Source", "Stage", "Received"].map((name) => (
-                  <TableHead scope="col" key={name}>{name}</TableHead>
-                ))}</TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.recent.map((lead) => (
-                  <TableRow key={lead.id}>
-                    <TableHead scope="row">
-                      {[lead.firstName, lead.lastName].filter(Boolean).join(" ")}
-                      {lead.simulated && <Badge variant="outline" className="ms-2">Sample</Badge>}
-                    </TableHead>
-                    <TableCell>{lead.product ? label(lead.product) : "—"}</TableCell>
-                    <TableCell>{lead.source ? label(lead.source) : "—"}</TableCell>
-                    <TableCell><Badge variant="secondary" className="stage-badge">{label(lead.status)}</Badge></TableCell>
-                    <TableCell>{formatDate.format(lead.createdAt)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
+          {data.recent.length > 0 ? <LeadTable records={data.recent} labelledBy="recent-heading" /> : (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
@@ -121,25 +111,28 @@ async function OverviewContent({ searchParams }: OverviewProps) {
           )}
         </CardContent>
       </Card>
-      {data.simulated > 0 && (
-        <Alert className="mt-4">
-          <Info />
-          <AlertDescription>
-            {data.simulated} {data.simulated === 1 ? "lead has" : "leads have"} a simulated conversion.
-            Simulated conversions are excluded from the verified conversion rate.
-          </AlertDescription>
-        </Alert>
-      )}
-    </>
+      <Alert>
+        <Info />
+        <AlertDescription>
+          Verified conversion uses verified events within the range for leads received within that range.
+          Sample and archived leads are excluded from the rate.
+          {data.simulated > 0 && ` ${data.simulated} ${data.simulated === 1 ? "lead has" : "leads have"} a simulated conversion.`}
+        </AlertDescription>
+      </Alert>
+    </div>
+  );
+}
+
+async function OverviewPeriod({ searchParams }: OverviewProps) {
+  const { period } = await searchParams;
+  const days = period === "7" ? 7 : 30;
+  return (
+    <OverviewFrame days={days}>
+      <Suspense fallback={<OverviewSkeleton />}><OverviewContent days={days} /></Suspense>
+    </OverviewFrame>
   );
 }
 
 export default function Overview(props: OverviewProps) {
-  return (
-    <>
-      <header className="page-heading"><div><h1>Overview</h1>
-        <p>Track lead acquisition and onboarding across your workspace.</p></div></header>
-      <Suspense fallback={<Loading />}><OverviewContent {...props} /></Suspense>
-    </>
-  );
+  return <Suspense fallback={<OverviewSkeleton />}><OverviewPeriod {...props} /></Suspense>;
 }

@@ -99,13 +99,13 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
     <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
       <Popover open={open} onOpenChange={(value) => { setOpen(value); setError(""); }}>
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" aria-label="Switch workspace" className="min-w-0 shrink">
+          <Button variant="outline" size="sm" aria-label={active ? "Switch workspace: " + active.name : "Switch workspace"} className="mobile-tap min-w-0 shrink">
             <Building2 data-icon="inline-start" />
             <span className="max-w-28 truncate sm:max-w-44">{active?.name ?? "Select workspace"}</span>
             <ChevronDown data-icon="inline-end" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-72" align="end" sideOffset={8} aria-label="Workspaces">
+        <PopoverContent className="w-72 max-w-[calc(100vw-1rem)]" align="end" sideOffset={8} aria-label="Workspaces">
           {workspaces.length > 0 && (
             <>
               <Field>
@@ -141,14 +141,14 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         </PopoverContent>
       </Popover>
 
-      <Button variant="ghost" size="icon-sm" aria-label="Toggle color theme"
+      <Button className="mobile-tap" variant="ghost" size="icon-sm" aria-label="Toggle color theme"
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
         <Moon className="theme-moon" /><Sun className="theme-sun" />
       </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Account menu">
+          <Button className="mobile-tap" variant="ghost" size="icon" aria-label="Account menu">
             <Avatar className="size-8"><AvatarFallback>{name.trim().slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
           </Button>
         </DropdownMenuTrigger>

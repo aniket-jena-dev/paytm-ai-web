@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,8 +15,12 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const passwordInput = useRef<HTMLInputElement>(null);
 
-  async function submit(form: FormData) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
     setPending(true);
     setError("");
     const email = String(form.get("email"));
@@ -26,7 +30,13 @@ export function AuthForm({ register = false }: { register?: boolean }) {
         ? await authClient.signUp.email({ name: String(form.get("name")), email, password })
         : await authClient.signIn.email({ email, password });
       if (result.error) {
-        setError(result.error.message ?? "Authentication failed.");
+        if (!register) {
+          if (passwordInput.current) passwordInput.current.value = "";
+          passwordInput.current?.focus();
+        }
+        const invalidCredentials = result.error.code === "INVALID_EMAIL_OR_PASSWORD";
+        setError(invalidCredentials ? "Invalid email or password. Try again." :
+          "Could not " + (register ? "create your account" : "sign in") + ". Please try again.");
         return;
       }
       router.push("/overview");
@@ -39,7 +49,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
   }
 
   return (
-    <form action={submit}>
+    <form onSubmit={submit} aria-busy={pending}>
       <FieldGroup className="gap-4">
         {register && (
           <Field>
@@ -53,7 +63,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
         </Field>
         <Field>
           <FieldLabel htmlFor={id + "-password"}>Password</FieldLabel>
-          <Input id={id + "-password"} name="password" type="password"
+          <Input ref={passwordInput} id={id + "-password"} name="password" type="password"
             autoComplete={register ? "new-password" : "current-password"} minLength={8} required />
         </Field>
         {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}

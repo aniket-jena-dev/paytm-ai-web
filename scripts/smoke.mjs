@@ -75,7 +75,32 @@ try {
   assert.match(seed(), /already seeded/);
   assert.doesNotMatch(await (await first.request("/overview")).text(), /Riya Demo/);
   await first.post("organization/set-active", { organizationId: org.id });
-  assert.match(await (await first.request("/overview?period=7")).text(), /Riya Demo/);
+  const { rows: [eligible] } = await db.query(
+    "insert into leads (organization_id, first_name, status) values ($1, 'Verified Fixture', 'qualified') returning id",
+    [org.id],
+  );
+  await db.query(
+    "insert into leads (organization_id, first_name, created_at) values ($1, 'Older Fixture', now() - interval '15 days')",
+    [org.id],
+  );
+  await db.query(
+    "insert into conversions (organization_id, lead_id, type, verification_status) values ($1, $2, 'demo', 'verified')",
+    [org.id, eligible.id],
+  );
+  await db.query("insert into campaigns (organization_id, name, status) values ($1, 'Live Fixture', 'active')", [org.id]);
+
+  const week = await (await first.request("/overview?period=7")).text();
+  assert.match(week, /Riya Demo/);
+  assert.match(week, /1 of 1 eligible leads/);
+  assert.match(week, /Active campaigns now/);
+  assert.doesNotMatch(week, /Older Fixture/);
+  const month = await (await first.request("/overview?period=30")).text();
+  assert(/1 of 2 eligible leads/.test(month), "The 30-day cohort must include the older fixture");
+  const list = await (await first.request("/leads")).text();
+  assert(/Verified Fixture/.test(list) && /Older Fixture/.test(list), "Workspace leads must include both fixture records");
+  assert.match(await (await first.request("/leads/" + eligible.id)).text(), /Contact and acquisition/);
+  await first.post("organization/set-active", { organizationId: secondOrg.id });
+  assert.doesNotMatch(await (await first.request("/leads/" + eligible.id)).text(), /Verified Fixture/);
   await second.post("sign-up/email", { name: "Other Operator", email: secondEmail, password });
   const denied = await second.request("/api/auth/organization/set-active", { organizationId: org.id });
   assert(denied.status >= 400 && denied.status < 500);
@@ -87,7 +112,7 @@ try {
     [secondOrg.id, lead.id],
   ), { code: "23503", constraint: "conversions_leads_tenant_fk" });
 
-  console.log("Passed registration, login, logout, workspace creation and switching, seed, and tenant isolation checks.");
+  console.log("Passed registration, login, logout, workspace switching, date cohorts, lead list and details, and tenant isolation checks.");
 } finally {
   await db.end();
 }

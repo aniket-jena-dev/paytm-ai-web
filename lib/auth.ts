@@ -12,6 +12,14 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+  logger: {
+    level: "warn",
+    log(level) {
+      // The library can include database bindings and credentials in nested errors.
+      if (level === "error") console.error("PAI authentication service error");
+      else if (level === "warn") console.warn("PAI authentication service warning");
+    },
+  },
   emailAndPassword: { enabled: true },
   advanced: { database: { generateId: "uuid" } },
   plugins: [organization({ roles: { ...defaultRoles, viewer: defaultAc.newRole({}) } })],

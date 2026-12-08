@@ -39,6 +39,9 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void
   isMobile: boolean
   toggleSidebar: () => void
+  closeMobileForNavigation: () => void
+  restoreTriggerFocus: () => void
+  triggerRef: React.RefObject<HTMLButtonElement | null>
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
@@ -67,6 +70,17 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const navigating = React.useRef(false)
+  const closeMobileForNavigation = React.useCallback(() => {
+    if (!openMobile) return
+    navigating.current = true
+    setOpenMobile(false)
+  }, [openMobile])
+  const restoreTriggerFocus = React.useCallback(() => {
+    if (!navigating.current) triggerRef.current?.focus()
+    navigating.current = false
+  }, [])
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -121,8 +135,11 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      closeMobileForNavigation,
+      restoreTriggerFocus,
+      triggerRef,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, closeMobileForNavigation, restoreTriggerFocus]
   )
 
   return (
@@ -161,7 +178,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, state, openMobile, setOpenMobile, restoreTriggerFocus } = useSidebar()
 
   if (collapsible === "none") {
     return (
@@ -186,7 +203,9 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          id="pai-navigation"
+          onCloseAutoFocus={(event) => { event.preventDefault(); restoreTriggerFocus() }}
+          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -195,10 +214,10 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>Navigation</SheetTitle>
+            <SheetDescription>Choose a workspace page.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex h-full w-full flex-col pt-11">{children}</div>
         </SheetContent>
       </Sheet>
     )
@@ -212,6 +231,7 @@ function Sidebar({
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
+      id="pai-navigation"
     >
       {/* This is what handles the sidebar gap on desktop */}
       <div
@@ -255,10 +275,13 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
+  const { toggleSidebar, isMobile, open, openMobile, triggerRef } = useSidebar()
 
   return (
     <Button
+      ref={triggerRef}
+      aria-expanded={isMobile ? openMobile : open}
+      aria-controls={!isMobile || openMobile ? "pai-navigation" : undefined}
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -271,7 +294,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">Toggle navigation</span>
     </Button>
   )
 }

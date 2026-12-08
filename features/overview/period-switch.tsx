@@ -1,29 +1,35 @@
 "use client";
 
+import { useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { Check } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Spinner } from "@/components/ui/spinner";
 
-export function PeriodSwitch({ days }: { days: 7 | 30 }) {
+export function OverviewFrame({ days, children }: { days: 7 | 30; children: ReactNode }) {
   const router = useRouter();
-  const reduceMotion = useReducedMotion();
+  const [pending, startTransition] = useTransition();
 
   return (
-    <LayoutGroup>
-      <ToggleGroup type="single" variant="outline" size="sm" spacing={0}
-        aria-label="Overview period" value={String(days)} onValueChange={(value) => {
-          if (value) router.push("/overview?period=" + value, { scroll: false });
-        }}>
-        {([7, 30] as const).map((period) => (
-          <ToggleGroupItem key={period} value={String(period)} className="relative isolate">
-            {days === period && !reduceMotion && (
-              <motion.span className="period-indicator" layoutId="overview-period"
-                initial={false} transition={{ duration: 0.18, ease: "easeOut" }} aria-hidden="true" />
-            )}
-            {period} days
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </LayoutGroup>
+    <>
+      <header className="page-heading overview-heading">
+        <div><h1 tabIndex={-1} data-page-path="/overview">Overview</h1><p>Track acquisition and onboarding.</p></div>
+        <div className="overview-range">
+          <ToggleGroup type="single" variant="outline" size="sm" spacing={0} aria-label="Overview period"
+            value={String(days)} onValueChange={(value) => {
+              if (value) startTransition(() => router.push("/overview?period=" + value, { scroll: false }));
+            }}>
+            {([7, 30] as const).map((period) => (
+              <ToggleGroupItem key={period} value={String(period)} className="mobile-tap period-option">
+                <span className="period-check" aria-hidden="true">{days === period && <Check />}</span>
+                {period} days
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <span className="overview-pending" role="status">{pending && <><Spinner /> Updating</>}</span>
+        </div>
+      </header>
+      <div aria-busy={pending}>{children}</div>
+    </>
   );
 }
