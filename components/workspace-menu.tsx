@@ -1,9 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronDown, LogOut, Moon, Sun } from "lucide-react";
-import { DropdownMenu, Popover } from "radix-ui";
+import { Building2, ChevronDown, CircleAlert, LogOut, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
 
 export type Workspace = { id: string; name: string };
@@ -13,20 +27,29 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
   workspaces: Workspace[];
   activeId?: string;
 }) {
+  const id = useId();
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const [feedback, setFeedback] = useState("");
   const [pending, startTransition] = useTransition();
   const active = workspaces.find((workspace) => workspace.id === activeId);
 
   function run(action: () => Promise<void>) {
     setError("");
-    setFeedback("");
     startTransition(async () => {
       try { await action(); }
-      catch { setError("The request failed. Try again."); }
+      catch {
+        if (open) setError("The request failed. Try again.");
+        else toast.error("The request failed. Try again.");
+      }
     });
+  }
+
+  function finishWorkspaceChange(message: string) {
+    setOpen(false);
+    router.refresh();
+    toast.success(message);
   }
 
   function switchWorkspace(id: string) {
@@ -36,16 +59,17 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         setError(result.error.message ?? "Could not switch workspace.");
         return;
       }
-      setOpen(false);
-      router.refresh();
-      setFeedback("Workspace switched.");
+      finishWorkspaceChange("Workspace switched");
     });
   }
 
   function createWorkspace(form: FormData) {
     run(async () => {
       const value = String(form.get("name") ?? "").trim();
-      if (!value) { setError("Enter a workspace name."); return; }
+      if (!value) {
+        setError("Enter a workspace name.");
+        return;
+      }
       const prefix = value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       const result = await authClient.organization.create({
         name: value,
@@ -55,65 +79,86 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         setError(result.error.message ?? "Could not create workspace.");
         return;
       }
-      setOpen(false);
-      router.refresh();
-      setFeedback("Workspace created.");
+      finishWorkspaceChange("Workspace created");
     });
   }
 
-  function toggleTheme() {
-    const root = document.documentElement;
-    const dark = root.dataset.theme === "dark" ||
-      (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
-    root.dataset.theme = dark ? "light" : "dark";
-    try { localStorage.setItem("pai-theme", root.dataset.theme); } catch {}
+  function signOut() {
+    run(async () => {
+      const result = await authClient.signOut();
+      if (result.error) {
+        toast.error("Could not sign out. Try again.");
+        return;
+      }
+      router.replace("/login");
+      router.refresh();
+    });
   }
 
   return (
-    <div className="workspace-controls">
-      <Popover.Root open={open} onOpenChange={(value) => { setOpen(value); setError(""); }}>
-        <Popover.Trigger aria-label="Switch workspace" className="workspace-trigger">
-          <Building2 size={16} /><span>{active?.name ?? "Select workspace"}</span><ChevronDown size={14} />
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content className="app-menu workspace-popover" align="end" sideOffset={8} aria-label="Workspaces">
-            {workspaces.length > 0 && (
-              <label>Active workspace
-                <select value={activeId ?? ""} disabled={pending} onChange={(event) => switchWorkspace(event.target.value)}>
-                  <option value="" disabled>Select workspace</option>
-                  {workspaces.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
-            )}
-            <form action={createWorkspace}>
-              <label>New workspace<input name="name" maxLength={80} required /></label>
-              <button className="primary-button" disabled={pending}>Create workspace</button>
-            </form>
-            {error && <p className="auth-error" role="alert">{error}</p>}
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+    <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+      <Popover open={open} onOpenChange={(value) => { setOpen(value); setError(""); }}>
+        <PopoverTrigger asChild>
+          <Button variant="outline" size="sm" aria-label="Switch workspace" className="min-w-0 shrink">
+            <Building2 data-icon="inline-start" />
+            <span className="max-w-28 truncate sm:max-w-44">{active?.name ?? "Select workspace"}</span>
+            <ChevronDown data-icon="inline-end" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-72" align="end" sideOffset={8} aria-label="Workspaces">
+          {workspaces.length > 0 && (
+            <>
+              <Field>
+                <FieldLabel htmlFor={id + "-active"}>Active workspace</FieldLabel>
+                <Select value={activeId ?? ""} onValueChange={switchWorkspace} disabled={pending}>
+                  <SelectTrigger id={id + "-active"} className="w-full">
+                    <SelectValue placeholder="Select workspace" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {workspaces.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Separator className="my-4" />
+            </>
+          )}
+          <form action={createWorkspace}>
+            <FieldGroup className="gap-3">
+              <Field>
+                <FieldLabel htmlFor={id + "-name"}>New workspace</FieldLabel>
+                <Input id={id + "-name"} name="name" maxLength={80} required disabled={pending} />
+              </Field>
+              {error && (
+                <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>
+              )}
+              <Button disabled={pending}>
+                {pending && <Spinner data-icon="inline-start" />}Create workspace
+              </Button>
+            </FieldGroup>
+          </form>
+        </PopoverContent>
+      </Popover>
 
-      <button className="icon-button theme-toggle" aria-label="Toggle color theme" onClick={toggleTheme}>
-        <Moon className="theme-moon" size={18} /><Sun className="theme-sun" size={18} />
-      </button>
+      <Button variant="ghost" size="icon-sm" aria-label="Toggle color theme"
+        onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+        <Moon className="theme-moon" /><Sun className="theme-sun" />
+      </Button>
 
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger className="user-avatar" aria-label="Account menu">{name.trim().slice(0, 1).toUpperCase()}</DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="app-menu" align="end" sideOffset={8}>
-            <DropdownMenu.Label className="app-menu-label">{name}</DropdownMenu.Label>
-            <DropdownMenu.Item className="app-menu-item" disabled={pending} onSelect={() => run(async () => {
-              const result = await authClient.signOut();
-              if (result.error) { setError("Could not sign out. Try again."); return; }
-              router.replace("/login");
-              router.refresh();
-            })}><LogOut size={16} /> Sign out</DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      {!open && error && <p className="status-toast auth-error" role="alert">{error}</p>}
-      {feedback && <p className="status-toast" role="status" onAnimationEnd={() => setFeedback("")}>{feedback}</p>}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Account menu">
+            <Avatar className="size-8"><AvatarFallback>{name.trim().slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={8}>
+          <DropdownMenuLabel>{name}</DropdownMenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuItem disabled={pending} onSelect={signOut}><LogOut /> Sign out</DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

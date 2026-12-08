@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
+import { ThemeProvider } from "next-themes";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
-export const metadata: Metadata = { title: "PAI (Paytm AI)", description: "Customer engagement workspace" };
-const restoreTheme = "try { const theme = localStorage.getItem('pai-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch {}";
+
+export const metadata: Metadata = {
+  title: "PAI (Paytm AI)",
+  description: "Customer engagement workspace",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: restoreTheme }} /></head>
-      <body>{children}</body>
+      <body>
+        <ThemeProvider attribute="data-theme" storageKey="pai-theme">
+          {children}
+          <Toaster />
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

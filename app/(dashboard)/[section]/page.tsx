@@ -1,6 +1,7 @@
 import { CircleDashed } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { WorkspaceEmpty } from "@/components/workspace-empty";
 import Loading from "../loading";
 
 const sections = new Map([
@@ -21,10 +22,7 @@ async function SectionContent({ params }: { params: Promise<{ section: string }>
   return (
     <>
       <header className="page-heading"><h1>{title}</h1></header>
-      <section className="empty-panel">
-        <span className="empty-icon"><CircleDashed size={24} /></span>
-        <h2>{title} is coming soon</h2>
-      </section>
+      <WorkspaceEmpty icon={<CircleDashed />} title={title + " is coming soon"} />
     </>
   );
 }

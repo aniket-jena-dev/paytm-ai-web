@@ -2,69 +2,48 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import {
-  Activity, BarChart3, Bot, Cable, GitBranch, LayoutDashboard,
-  Megaphone, MessageSquare, PanelLeft, Phone, Settings, Users,
-} from "lucide-react";
+import { AppSidebar, sectionTitle } from "@/components/app-sidebar";
 import { WorkspaceMenu, type Workspace } from "@/components/workspace-menu";
+import {
+  Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
-const groups = [
-  { name: "Workspace", items: [
-    ["Overview", "overview", LayoutDashboard], ["Leads", "leads", Users],
-    ["Conversations", "conversations", MessageSquare], ["Calls", "calls", Phone],
-  ] },
-  { name: "Automation", items: [
-    ["Campaigns", "campaigns", Megaphone], ["AI Agents", "agents", Bot], ["Workflows", "workflows", GitBranch],
-  ] },
-  { name: "Intelligence", items: [["Analytics", "analytics", BarChart3]] },
-  { name: "Administration", items: [["Integrations", "integrations", Cable], ["Settings", "settings", Settings]] },
-] as const;
-
-export function DashboardShell({ children, name, workspaces, activeId }: {
+export function DashboardShell({ children, name, workspaces, activeId, sidebarOpen }: {
   children: React.ReactNode;
   name: string;
   workspaces: Workspace[];
   activeId?: string;
+  sidebarOpen: boolean;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
   const [, section] = usePathname().split("/");
-  const title = groups.flatMap(({ items }) => [...items] as ReadonlyArray<readonly [string, string, unknown]>)
-    .find(([, slug]) => slug === section)?.[0] ?? "Workspace";
 
   return (
-    <div className={"dashboard" + (collapsed ? " is-collapsed" : "")}>
-      <a href="#workspace-content" className="skip-link">Skip to content</a>
-      <aside className="nav-panel">
-        <Link className="nav-brand" href="/overview" aria-label="PAI (Paytm AI) overview">
-          <span className="brand-mark"><Activity size={21} /></span><strong>PAI</strong>
-        </Link>
-        <nav aria-label="Main navigation">
-          {groups.map(({ name, items }) => (
-            <div className="nav-group" key={name}>
-              <p>{name}</p>
-              {items.map(([label, slug, Icon]) => (
-                <Link key={slug} href={"/" + slug} title={label} aria-label={label}
-                  aria-current={section === slug ? "page" : undefined}>
-                  <Icon size={17} /><span>{label}</span>
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
-      </aside>
-      <div className="dashboard-main">
-        <header className="topbar">
-          <button className="icon-button sidebar-toggle" onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}><PanelLeft size={18} /></button>
-          <nav className="breadcrumb" aria-label="Breadcrumb">
-            <Link href="/overview">Workspace</Link><span aria-hidden="true">/</span><strong>{title}</strong>
-          </nav>
-          <WorkspaceMenu name={name} workspaces={workspaces} activeId={activeId} />
-        </header>
-        <main className="page-content" id="workspace-content" tabIndex={-1}>{children}</main>
-      </div>
-    </div>
+    <TooltipProvider delayDuration={200}>
+      <SidebarProvider defaultOpen={sidebarOpen} className="dashboard">
+        <a href="#workspace-content" className="skip-link">Skip to content</a>
+        <AppSidebar />
+        <SidebarInset className="min-w-0" id="workspace-content" tabIndex={-1}>
+          <header className="topbar">
+            <SidebarTrigger aria-label="Toggle navigation" />
+            <Breadcrumb className="min-w-0">
+              <BreadcrumbList className="flex-nowrap">
+                <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbLink asChild><Link href="/overview">Workspace</Link></BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden sm:block" />
+                <BreadcrumbItem className="hidden min-[420px]:inline-flex">
+                  <BreadcrumbPage>{sectionTitle(section)}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+            <WorkspaceMenu name={name} workspaces={workspaces} activeId={activeId} />
+          </header>
+          <div className="page-content">{children}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }
 
