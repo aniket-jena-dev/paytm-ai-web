@@ -177,10 +177,8 @@
 
 .overview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .overview-range { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.overview-pending { display: inline-flex; align-items: center; gap: 0.25rem; font-size: var(--label-size); color: var(--muted-foreground); }
-.overview-pending:empty { display: none; }
 .period-option[data-state="on"] { box-shadow: inset 0 -2px var(--selected-ink); background: var(--selected-fill); color: var(--selected-ink); font-weight: 650; }
-.period-check { display: inline-grid; width: 0.875rem; place-items: center; }
+.period-check { display: inline-grid; width: 1rem; place-items: center; }
 
 .overview-content, .overview-skeleton { display: grid; min-width: 0; gap: var(--section-gap); }
 .pipeline-frame, .lead-table-frame { container-type: inline-size; }
@@ -197,8 +195,8 @@
   font-weight: 700;
 }
 @container (min-width: 37rem) {
-  .pipeline { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
-  .pipeline li { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(2.6em, auto) auto; align-items: start; padding-inline-end: 0.5rem; }
+  .pipeline { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); gap: 0.5rem 0; }
+  .pipeline li { position: relative; grid-row: span 3; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; align-items: start; padding-inline-end: 0.5rem; }
   .pipeline li:not(:last-child)::after {
     content: "";
     position: absolute;

@@ -21,12 +21,14 @@ export function OverviewFrame({ days, children }: { days: 7 | 30; children: Reac
             }}>
             {([7, 30] as const).map((period) => (
               <ToggleGroupItem key={period} value={String(period)} className="mobile-tap period-option">
-                <span className="period-check" aria-hidden="true">{days === period && <Check />}</span>
+                <span className="period-check" aria-hidden="true">
+                  {days === period && (pending ? <Spinner /> : <Check />)}
+                </span>
                 {period} days
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <span className="overview-pending" role="status">{pending && <><Spinner /> Updating</>}</span>
+          <span className="sr-only" role="status">{pending ? "Updating overview" : ""}</span>
         </div>
       </header>
       <div aria-busy={pending}>{children}</div>
