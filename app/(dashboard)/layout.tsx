@@ -1,13 +1,21 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { DashboardShell } from "@/components/dashboard-shell";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { DashboardShell } from "@/components/dashboard-shell";
+import { getWorkspaceAccess } from "@/lib/authorization";
+import Loading from "./loading";
+
 async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
-  return <DashboardShell name={session.user.name}>{children}</DashboardShell>;
+  const access = await getWorkspaceAccess();
+  if (!access) redirect("/login");
+
+  return (
+    <DashboardShell name={access.user.name} activeId={access.active?.id}
+      workspaces={access.memberships.map(({ id, name }) => ({ id, name }))}>
+      {children}
+    </DashboardShell>
+  );
 }
+
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<div className="page-content">Loading workspace…</div>}><AuthenticatedLayout>{children}</AuthenticatedLayout></Suspense>;
+  return <Suspense fallback={<Loading />}><AuthenticatedLayout>{children}</AuthenticatedLayout></Suspense>;
 }

@@ -1,26 +1,38 @@
-# Customer engagement platform
+# PAI (Paytm AI)
 
-Phase 1 foundation for an omnichannel customer engagement application. The business pages are placeholders and integrations are not connected.
+An organization workspace for the Paytm Build for India AI Hackathon. The overview reads lead, campaign, call, and conversion records from PostgreSQL.
 
 ## Local setup
 
-Use Node.js and pnpm 10.11.0. Start a local PostgreSQL instance and create a database, then copy `.env.example` to `.env.local` and set `DATABASE_URL`, `BETTER_AUTH_URL`, and a unique random `BETTER_AUTH_SECRET` of at least 32 characters.
+Use Node.js 22.18+ and pnpm 10.11.0. Start PostgreSQL and create a database. Copy `.env.example` to `.env.local` and configure `DATABASE_URL`, `BETTER_AUTH_URL`, and a random `BETTER_AUTH_SECRET` of at least 32 characters.
 
 ```powershell
 pnpm install
 Copy-Item .env.example .env.local
 ```
 
-Edit `.env.local` before starting the app. Drizzle Kit reads the process environment, so supply the same database URL when applying the generated migration:
+After configuring the environment, apply the migrations and start the app:
 
 ```powershell
-$env:DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/paytm_ai'
+$env:DATABASE_URL = node --env-file=.env.local -p 'process.env.DATABASE_URL'
 pnpm exec drizzle-kit migrate
 pnpm dev
 ```
 
-Open http://localhost:3000. No migration is applied automatically.
+Open http://localhost:3000. Register, then create a workspace through the top bar. Migrations are applied only when you run the command.
 
-## Current status
+## Sample journey
 
-The schema, initial migration, email/password authentication wiring, organization plugin, and session-gated navigation are a foundation in progress. Database-backed authentication and organization flows have not been verified without a running PostgreSQL instance. Tenant authorization checks, comprehensive tenant-safe foreign keys and indexes, synthetic seed data, production error handling, dark mode, and automated authorization tests remain to be completed before this foundation is ready for use. Do not use real customer data yet.
+Create an empty workspace with a name beginning with “Demo ”. Find its slug in the `organization` table, then run:
+
+```powershell
+node --env-file=.env.local --import tsx scripts/seed.ts demo-your-workspace-slug
+```
+
+The seed adds five labeled sample leads and a simulated Demat onboarding conversion. It can be rerun safely in the same workspace. The verified conversion rate excludes simulated conversions.
+
+## Checks
+
+Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build`. To exercise authentication, workspace switching, the seed, and database tenant constraints, run `node scripts/smoke.mjs` with `BETTER_AUTH_URL` and `DATABASE_URL` pointing to a running local app and a disposable migrated database. The smoke test creates sample accounts and workspaces.
+
+Lead management, campaigns, agents, the inbox, calls, and workflows still need their operational screens. External providers are disconnected.

@@ -1,18 +1,34 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+
+import { cache } from "react";
+import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { member } from "@/db/schema";
+import { member, organization } from "@/db/schema";
 
-/** Resolve the organization from the session and verify membership on every use. */
-export async function requireOrganization() {
+export const getWorkspaceAccess = cache(async () => {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || !session.session.activeOrganizationId) throw new Error("Organization access required");
-  const [membership] = await db.select().from(member).where(and(
-    eq(member.organizationId, session.session.activeOrganizationId),
-    eq(member.userId, session.user.id),
-  )).limit(1);
-  if (!membership) throw new Error("Organization access required");
-  return { user: session.user, organizationId: membership.organizationId, role: membership.role };
+  if (!session) return null;
+
+  const memberships = await db.select({
+    id: organization.id,
+    name: organization.name,
+    role: member.role,
+  }).from(member)
+    .innerJoin(organization, eq(member.organizationId, organization.id))
+    .where(eq(member.userId, session.user.id))
+    .orderBy(asc(organization.name));
+
+  return {
+    user: session.user,
+    memberships,
+    active: memberships.find(({ id }) => id === session.session.activeOrganizationId),
+  };
+});
+
+export async function requireOrganization() {
+  const access = await getWorkspaceAccess();
+  if (!access?.active) throw new Error("Organization access required");
+  return { user: access.user, organizationId: access.active.id, role: access.active.role };
 }
