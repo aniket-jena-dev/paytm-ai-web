@@ -10,7 +10,7 @@ type Agent = typeof agents.$inferSelect;
 export function savedConfig(agent: Agent) {
   const languages = Array.isArray(agent.supportedLanguages) ? agent.supportedLanguages : [];
   return agentConfig.safeParse({
-    name: agent.name, systemPrompt: agent.systemPrompt, firstMessage: agent.firstMessage,
+    name: agent.name, systemPrompt: agent.systemPrompt, firstMessage: agent.firstMessage || undefined,
     language: languages[0], stt: agent.sttConfiguration, llm: agent.llmConfiguration, tts: agent.ttsConfiguration,
   });
 }

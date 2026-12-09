@@ -58,9 +58,9 @@ export async function readBody(request: Pick<Request, "body">, limit: number) {
   } finally { reader.releaseLock(); }
 }
 
-export async function readJson(request: Request) {
+export async function readJson(request: Request, limit = 64 * 1024) {
   try {
-    const body = await readBody(request, 64 * 1024);
+    const body = await readBody(request, limit);
     return body ? JSON.parse(body.toString("utf8")) as unknown : null;
   } catch { return null; }
 }

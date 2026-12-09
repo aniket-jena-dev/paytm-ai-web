@@ -1,11 +1,11 @@
-import { MAX_SYSTEM_PROMPT_LENGTH, systemPrompt } from "./contract";
+import { MAX_SYSTEM_PROMPT_BYTES, systemPrompt } from "./contract";
 
 export async function readPromptFile(file: File) {
   if (!/\.(txt|md|markdown)$/i.test(file.name)) {
     throw new Error("Choose a plain-text or Markdown file.");
   }
-  if (file.size > MAX_SYSTEM_PROMPT_LENGTH * 4 + 3) {
-    throw new Error("This file is too large for a system prompt.");
+  if (file.size > MAX_SYSTEM_PROMPT_BYTES + 3) {
+    throw new Error("Choose a prompt file no larger than 1 MiB.");
   }
 
   let text: string;
@@ -15,11 +15,8 @@ export async function readPromptFile(file: File) {
     throw new Error("Could not read this file as UTF-8 text.");
   }
   if (!text.trim()) throw new Error("The prompt file is empty.");
-  if (text.trim().length > MAX_SYSTEM_PROMPT_LENGTH) {
-    throw new Error("The prompt must be 12,000 characters or fewer.");
-  }
 
   const parsed = systemPrompt.safeParse(text);
-  if (!parsed.success) throw new Error("The prompt contains invalid text.");
+  if (!parsed.success) throw new Error(parsed.error.issues[0].message);
   return parsed.data;
 }

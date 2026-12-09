@@ -77,7 +77,7 @@ const other = session();
 const suffix = randomUUID().slice(0, 8);
 const config = {
   name: "Voice smoke", systemPrompt: "Answer simple questions about onboarding.",
-  firstMessage: "Hello. I’m an AI test agent.", language: "en-IN",
+  language: "en-IN",
   stt: { provider: "deepgram", model: "test-model" },
   llm: { provider: "gemini", model: "test-model" },
   tts: { provider: "test-tts", voice: "test-voice" },
@@ -102,7 +102,7 @@ try {
   assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 1);
   assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 1);
 
-  const draft = { ...config, firstMessage: "Updated draft" };
+  const draft = { ...config, systemPrompt: "Updated draft. ".repeat(12_000).trim() };
   await json(await owner(agentPath, { operation: "save", agentId: id, config: draft }));
   const call = await json(await owner(testPath, { agentId: id }));
   const provision = provisioned.get(call.callId);
@@ -147,7 +147,7 @@ try {
   assert.equal((await db.query("select status from calls where id = $1", [failureCall.callId])).rows[0].status, "failed");
   assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 2);
   const revisions = await db.query("select configuration from agent_revisions where agent_id = $1 order by version", [id]);
-  assert.deepEqual(revisions.rows.map(({ configuration }) => configuration.firstMessage), [config.firstMessage, draft.firstMessage]);
+  assert.deepEqual(revisions.rows.map(({ configuration }) => configuration.systemPrompt), [config.systemPrompt, draft.systemPrompt]);
 
   await json(await owner(agentPath, { operation: "save", agentId: id, config: { ...draft, name: "Timeout fixture" } }));
   assert.equal((await owner(testPath, { agentId: id })).status, 502);

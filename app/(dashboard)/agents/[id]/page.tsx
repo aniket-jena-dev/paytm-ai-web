@@ -34,7 +34,7 @@ async function Editor({ params }: Props) {
         <h1 tabIndex={-1} data-page-path={"/agents/" + id}>{agent?.name ?? "New agent"}</h1>
       </header>
       <AgentEditor key={id} id={agent?.id} initial={config?.success ? config.data : agent && {
-        name: agent.name, systemPrompt: agent.systemPrompt ?? "", firstMessage: agent.firstMessage ?? "",
+        name: agent.name, systemPrompt: agent.systemPrompt ?? "",
       }} serviceReady={!!service} presets={presets ?? undefined} />
       {versions.length > 0 && (
         <Card>

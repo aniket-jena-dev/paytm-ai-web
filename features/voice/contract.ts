@@ -1,14 +1,18 @@
 import { z } from "zod";
 
 const preset = z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
-export const MAX_SYSTEM_PROMPT_LENGTH = 12_000;
-export const systemPrompt = z.string().trim().min(1).max(MAX_SYSTEM_PROMPT_LENGTH)
+export const MAX_SYSTEM_PROMPT_BYTES = 1024 * 1024;
+// JSON can escape a single byte of prompt text as six ASCII characters.
+export const MAX_AGENT_REQUEST_BYTES = MAX_SYSTEM_PROMPT_BYTES * 6 + 32 * 1024;
+export const systemPrompt = z.string().trim().min(1).max(MAX_SYSTEM_PROMPT_BYTES)
+  .refine((value) => new TextEncoder().encode(value).byteLength <= MAX_SYSTEM_PROMPT_BYTES,
+    "The UTF-8 system prompt must be 1 MiB or smaller.")
   .refine((value) => !value.includes("\x00"), "Remove null characters from the prompt.");
 
 export const agentConfig = z.strictObject({
   name: z.string().trim().min(1).max(100),
   systemPrompt,
-  firstMessage: z.string().trim().min(1).max(1000),
+  firstMessage: z.string().trim().min(1).max(1000).optional(),
   language: z.string().trim().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/),
   stt: z.strictObject({ provider: z.literal("deepgram"), model: preset }),
   llm: z.strictObject({ provider: z.literal("gemini"), model: preset }),

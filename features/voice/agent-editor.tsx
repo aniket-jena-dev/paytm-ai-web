@@ -1,5 +1,6 @@
 "use client";
 
+import { Copy } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -10,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { BrowserTest } from "./browser-test";
-import { MAX_SYSTEM_PROMPT_LENGTH, type AgentConfig, type VoicePresets } from "./contract";
+import type { AgentConfig, VoicePresets } from "./contract";
 import { readPromptFile } from "./prompt-file";
 
 const presetFields = [
@@ -44,6 +45,7 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
   const [promptFile, setPromptFile] = useState("");
   const [promptError, setPromptError] = useState("");
   const [readingPrompt, setReadingPrompt] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
 
   const defaults = {
     language: initial?.language ?? presets?.languages[0] ?? "en-IN",
@@ -83,6 +85,7 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
 
     setReadingPrompt(true);
     setPromptError("");
+    setCopyStatus("");
     try {
       setPrompt(await readPromptFile(file));
       setPromptFile(file.name);
@@ -94,15 +97,28 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
     }
   }
 
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopyStatus("Prompt copied.");
+    } catch {
+      setCopyStatus("Could not copy automatically. Select the preview text to copy it.");
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (readingPrompt) return;
+    if (!prompt) {
+      setPromptError("Upload a system prompt before saving.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "");
     const result = await send({
       operation: id ? "save" : "create", ...(id && { agentId: id }),
       config: {
-        name: value("name"), systemPrompt: value("systemPrompt"), firstMessage: value("firstMessage"),
+        name: value("name"), systemPrompt: prompt,
         language: value("language"), stt: { provider: "deepgram", model: value("deepgramModel") },
         llm: { provider: "gemini", model: value("geminiModel") },
         tts: { provider: value("ttsProvider"), voice: value("voice") },
@@ -124,24 +140,17 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
     <div className="grid gap-4">
       <Card>
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
-          <CardDescription>Set how the agent introduces itself, speaks, and responds.</CardDescription>
+          <CardDescription>Configure the agent’s voice and upload its instructions.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={(event) => {
             if (event.target.id !== "prompt-file") setDirty(true);
           }}>
             <fieldset disabled={pending} className="grid gap-4">
-              <FieldGroup className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="name">Name</FieldLabel>
-                  <Input id="name" name="name" maxLength={100} defaultValue={initial?.name} required />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="firstMessage">First message</FieldLabel>
-                  <Input id="firstMessage" name="firstMessage" maxLength={1000}
-                    defaultValue={initial?.firstMessage} required />
-                </Field>
-              </FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="name">Name</FieldLabel>
+                <Input id="name" name="name" maxLength={100} defaultValue={initial?.name} required />
+              </Field>
               <FieldSet className="gap-2">
                 <FieldLegend className="mb-0">Voice presets</FieldLegend>
                 <FieldDescription>{options
@@ -188,7 +197,7 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
                     aria-describedby="prompt-file-help" aria-invalid={!!promptError}
                     onChange={importPrompt} disabled={readingPrompt} />
                   <FieldDescription id="prompt-file-help">
-                    Choose a UTF-8 text or Markdown file up to 12,000 characters. Uploading replaces the text below.
+                    Choose a UTF-8 text or Markdown file up to 1 MiB. Upload another file to replace the prompt.
                   </FieldDescription>
                   {promptError && <Alert variant="destructive" role="alert"><AlertDescription>{promptError}</AlertDescription></Alert>}
                   {(readingPrompt || promptFile) && (
@@ -197,12 +206,19 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
                     </p>
                   )}
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="systemPrompt">Prompt text</FieldLabel>
-                  <textarea id="systemPrompt" name="systemPrompt" rows={7} maxLength={MAX_SYSTEM_PROMPT_LENGTH}
-                    className="rounded-lg border border-control bg-card p-3 text-sm" value={prompt}
-                    onChange={(event) => setPrompt(event.target.value)} readOnly={readingPrompt} required />
-                </Field>
+                {prompt && (
+                  <div className="grid gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 id="prompt-preview-heading" className="text-sm font-medium">Prompt preview</h3>
+                      <Button type="button" variant="outline" size="sm" onClick={copyPrompt}>
+                        <Copy data-icon="inline-start" /> Copy prompt
+                      </Button>
+                    </div>
+                    <pre tabIndex={0} aria-labelledby="prompt-preview-heading"
+                      className="max-h-72 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border bg-muted p-3 text-sm">{prompt}</pre>
+                    {copyStatus && <p role="status" className="text-sm text-muted-foreground">{copyStatus}</p>}
+                  </div>
+                )}
               </FieldSet>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={readingPrompt}>{pending && <Spinner data-icon="inline-start" />} Save draft</Button>
@@ -218,7 +234,7 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
         <Card>
           <CardHeader><CardTitle><h2>Browser voice test</h2></CardTitle>
             <CardDescription>{!serviceReady ? "Configure the voice service to enable testing." : dirty
-              ? "Save your changes before testing." : "Test the saved draft using your microphone."}</CardDescription>
+              ? "Save your changes before testing." : "Connect your microphone to test the saved draft."}</CardDescription>
           </CardHeader>
           <CardContent><BrowserTest agentId={id} disabled={!serviceReady || pending || dirty || readingPrompt} /></CardContent>
         </Card>

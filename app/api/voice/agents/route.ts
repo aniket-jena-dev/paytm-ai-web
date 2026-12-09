@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { agentConfig } from "@/features/voice/contract";
+import { agentConfig, MAX_AGENT_REQUEST_BYTES } from "@/features/voice/contract";
 import { createDraft, findAgent, publishDraft, updateDraft } from "@/features/voice/agents";
 import { archiveAgentPrompt } from "@/features/voice/prompt-storage";
 import { problem, readJson, sameOrigin, voiceAdmin } from "@/features/voice/server";
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return problem("Invalid request origin.", 403);
   const workspace = await voiceAdmin();
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
-  const body = input.safeParse(await readJson(request));
+  const body = input.safeParse(await readJson(request, MAX_AGENT_REQUEST_BYTES));
   if (!body.success) {
     const issue = body.error.issues[0];
     return problem(issue.path.filter((part) => part !== "config").join(".") + ": " + issue.message, 400);
