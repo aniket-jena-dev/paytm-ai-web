@@ -5,17 +5,28 @@ import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { BrowserTest } from "./browser-test";
 import type { AgentConfig, VoicePresets } from "./contract";
 
-const controls = [
-  ["name", "Name", 100], ["firstMessage", "First message", 1000], ["language", "Language code", 27],
-  ["deepgramModel", "Deepgram model", 100], ["geminiModel", "Gemini model", 100],
-  ["ttsProvider", "TTS provider", 100], ["voice", "TTS voice", 100],
+const presetFields = [
+  ["language", "Language", 27],
+  ["deepgramModel", "Deepgram model", 100],
+  ["geminiModel", "Gemini model", 100],
+  ["ttsProvider", "TTS provider", 100],
+  ["voice", "TTS voice", 100],
 ] as const;
+
+const presetLabels = new Map([
+  ["en-IN", "English (India)"],
+  ["en-US", "English (US)"],
+  ["hi-IN", "Hindi (India)"],
+  ["cartesia", "Cartesia"],
+  ["default", "Default voice"],
+]);
 
 export function AgentEditor({ id, initial, serviceReady, presets }: {
   id?: string;
@@ -29,20 +40,20 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const defaults = {
-    name: initial?.name, firstMessage: initial?.firstMessage, language: initial?.language ?? presets?.languages[0] ?? "en-IN",
+    language: initial?.language ?? presets?.languages[0] ?? "en-IN",
     deepgramModel: initial?.stt?.model ?? presets?.stt.model,
     geminiModel: initial?.llm?.model ?? presets?.llm.model,
     ttsProvider: initial?.tts?.provider ?? presets?.tts.provider,
     voice: initial?.tts?.voice ?? presets?.tts.voice,
   };
 
-  const suggestions: Partial<Record<(typeof controls)[number][0], string[]>> = presets && {
+  const options = presets && {
     language: presets.languages,
     deepgramModel: [presets.stt.model],
     geminiModel: [presets.llm.model],
     ttsProvider: [presets.tts.provider],
     voice: [presets.tts.voice],
-  } || {};
+  };
 
   async function send(command: object) {
     setPending(true);
@@ -88,25 +99,60 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
     <div className="grid gap-4">
       <Card>
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
-          <CardDescription>{presets ? "Choose a preset from your voice service. The default voice uses the service’s configured Cartesia voice." : "Use model and voice presets supported by your voice service."}</CardDescription>
+          <CardDescription>Set how the agent introduces itself, speaks, and responds.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={() => setDirty(true)}>
             <fieldset disabled={pending} className="grid gap-4">
               <FieldGroup className="grid gap-4 sm:grid-cols-2">
-                {controls.map(([name, label, maxLength]) => (
-                  <Field key={name}>
-                    <FieldLabel htmlFor={name}>{label}</FieldLabel>
-                    <Input id={name} name={name} maxLength={maxLength} defaultValue={defaults[name]}
-                      list={suggestions[name] ? `voice-preset-${name}` : undefined} required />
-                    {suggestions[name] && (
-                      <datalist id={`voice-preset-${name}`}>
-                        {suggestions[name].map((preset) => <option key={preset} value={preset} />)}
-                      </datalist>
-                    )}
-                  </Field>
-                ))}
+                <Field>
+                  <FieldLabel htmlFor="name">Name</FieldLabel>
+                  <Input id="name" name="name" maxLength={100} defaultValue={initial?.name} required />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="firstMessage">First message</FieldLabel>
+                  <Input id="firstMessage" name="firstMessage" maxLength={1000}
+                    defaultValue={initial?.firstMessage} required />
+                </Field>
               </FieldGroup>
+              <FieldSet className="gap-2">
+                <FieldLegend className="mb-0">Voice presets</FieldLegend>
+                <FieldDescription>{options
+                  ? "The default voice uses the voice service’s configured Cartesia voice."
+                  : "Live presets are unavailable. Enter values supported by your voice service."}</FieldDescription>
+                <FieldGroup className="grid gap-4 sm:grid-cols-2">
+                  {presetFields.map(([name, label, maxLength]) => {
+                    const available = options?.[name];
+                    const saved = defaults[name];
+                    const choices = [...new Set([...(available ?? []), ...(saved ? [saved] : [])])];
+
+                    return (
+                      <Field key={name}>
+                        <FieldLabel htmlFor={name}>{label}</FieldLabel>
+                        {available ? (
+                          <Select name={name} defaultValue={saved} onValueChange={() => setDirty(true)}
+                            required disabled={pending}>
+                            <SelectTrigger id={name} className="w-full">
+                              <SelectValue placeholder="Choose a preset" />
+                            </SelectTrigger>
+                            <SelectContent position="popper" align="start">
+                              <SelectGroup>
+                                {choices.map((choice) => (
+                                  <SelectItem key={choice} value={choice}>
+                                    {presetLabels.get(choice) ?? choice}{!available.includes(choice) && " (saved)"}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input id={name} name={name} maxLength={maxLength} defaultValue={saved} required />
+                        )}
+                      </Field>
+                    );
+                  })}
+                </FieldGroup>
+              </FieldSet>
               <Field>
                 <FieldLabel htmlFor="systemPrompt">System prompt</FieldLabel>
                 <textarea id="systemPrompt" name="systemPrompt" rows={7} maxLength={12000}
