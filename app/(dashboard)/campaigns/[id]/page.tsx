@@ -1,0 +1,174 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ArrowLeft, Bot, Users } from "lucide-react";
+import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { WorkspaceEmpty } from "@/components/workspace-empty";
+import { CampaignForm } from "@/features/campaigns/campaign-form";
+import { getAudiencePreview, getCampaign, listPublishedAgents } from "@/features/campaigns/data";
+import { formatCampaignStatus, formatProduct } from "@/features/campaigns/labels";
+import { getAuthorizedWorkspace } from "@/lib/authorization";
+import Loading from "../../loading";
+
+type Props = { params: Promise<{ id: string }> };
+type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>;
+
+const eligibilityLabels = {
+  eligible: "Eligible for voice",
+  missing_phone: "No valid phone number",
+  no_voice_consent: "No current voice consent",
+} as const;
+
+const numberFormat = new Intl.NumberFormat("en-IN");
+
+async function CampaignDetails({ params }: Props) {
+  const { id } = await params;
+  if (id === "new") return <NewCampaign />;
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  const workspace = await getAuthorizedWorkspace("workspace:view");
+  if (!workspace) notFound();
+
+  const campaign = await getCampaign(workspace.organizationId, id);
+  if (!campaign) notFound();
+
+  return (
+    <>
+      <header className="page-heading">
+        <h1 tabIndex={-1} data-page-path={"/campaigns/" + campaign.id} className="[overflow-wrap:anywhere]">{campaign.name}</h1>
+        {campaign.description && <p className="max-w-prose whitespace-pre-wrap [overflow-wrap:anywhere]">{campaign.description}</p>}
+      </header>
+      <div className="grid gap-4">
+        <Card>
+          <CardHeader><CardTitle><h2>Campaign configuration</h2></CardTitle></CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground">Status</dt>
+                <dd className="mt-1"><Badge variant="secondary">{formatCampaignStatus(campaign.status)}</Badge></dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Product</dt>
+                <dd className="mt-1 [overflow-wrap:anywhere]">{formatProduct(campaign.product)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Contact source</dt>
+                <dd className="mt-1">{campaign.restrictToImports ? "Imported contacts" : "All workspace contacts"}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Voice agent</dt>
+                <dd className="mt-1 [overflow-wrap:anywhere]">
+                  {campaign.agentName && campaign.revisionVersion
+                    ? <>{campaign.agentName}<span className="block text-muted-foreground">Revision {campaign.revisionVersion}</span></>
+                    : "Unassigned"}
+                </dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
+        <Suspense fallback={<Loading />}>
+          <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />
+        </Suspense>
+      </div>
+    </>
+  );
+}
+
+async function NewCampaign() {
+  const workspace = await getAuthorizedWorkspace("campaigns:manage");
+  if (!workspace) notFound();
+
+  const [agents, voiceManager] = await Promise.all([
+    listPublishedAgents(workspace.organizationId),
+    getAuthorizedWorkspace("voice:manage"),
+  ]);
+
+  return (
+    <>
+      <header className="page-heading">
+        <h1 tabIndex={-1} data-page-path="/campaigns/new">New campaign</h1>
+        <p>Choose a published agent and save a draft to preview its audience.</p>
+      </header>
+      {agents.length ? <CampaignForm agents={agents} /> : (
+        <WorkspaceEmpty icon={<Bot />} title="Publish a voice agent first"
+          description={voiceManager
+            ? "Publish a revision in AI Agents. That revision can then be assigned to a campaign."
+            : "Ask a workspace owner or admin to publish an agent revision for this campaign."}>
+          {voiceManager
+            ? <Button asChild className="mobile-tap"><Link href="/agents">Open AI Agents</Link></Button>
+            : <Button asChild variant="outline" className="mobile-tap">
+                <Link href="/campaigns"><ArrowLeft data-icon="inline-start" /> Back to campaigns</Link>
+              </Button>}
+        </WorkspaceEmpty>
+      )}
+    </>
+  );
+}
+
+async function AudiencePreview({ organizationId, campaign }: { organizationId: string; campaign: Campaign }) {
+  const { total, eligible, rows } = await getAudiencePreview(organizationId, campaign);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle><h2 id="campaign-audience">Audience preview</h2></CardTitle>
+        <CardDescription>Calling is disabled in preview. Eligibility requires a valid phone number and current voice consent.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <dl className="grid grid-cols-3 gap-x-2 gap-y-3 border-b pb-4 text-sm sm:gap-x-6">
+          <div>
+            <dt className="text-muted-foreground">Matched</dt>
+            <dd className="mt-1 font-semibold tabular-nums">{numberFormat.format(total)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Eligible</dt>
+            <dd className="mt-1 font-semibold tabular-nums">{numberFormat.format(eligible)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Excluded</dt>
+            <dd className="mt-1 font-semibold tabular-nums">{numberFormat.format(total - eligible)}</dd>
+          </div>
+        </dl>
+        {!rows.length ? (
+          <WorkspaceEmpty icon={<Users />} title="No matching leads"
+            description="When a lead matches the campaign’s product and contact source, it appears here." />
+        ) : (
+          <Table aria-labelledby="campaign-audience">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Lead</TableHead>
+                <TableHead scope="col">Voice eligibility</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((lead) => (
+                <TableRow key={lead.id}>
+                  <TableHead scope="row" className="whitespace-normal [overflow-wrap:anywhere]">
+                    <Link className="lead-link" href={"/leads/" + lead.id}>
+                      {[lead.firstName, lead.lastName].filter(Boolean).join(" ")}
+                    </Link>
+                  </TableHead>
+                  <TableCell className="whitespace-normal">
+                    <Badge variant={lead.eligibility === "eligible" ? "secondary" : "outline"}>
+                      {eligibilityLabels[lead.eligibility]}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {rows.length < total && rows.length > 0 && (
+          <p className="text-muted-foreground">Showing {numberFormat.format(rows.length)} of {numberFormat.format(total)} matched leads.</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function Campaign(props: Props) {
+  return <Suspense fallback={<Loading />}><CampaignDetails {...props} /></Suspense>;
+}

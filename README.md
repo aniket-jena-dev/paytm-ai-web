@@ -33,9 +33,15 @@ The seed adds five labeled sample leads and a simulated Demat onboarding convers
 
 ## Checks
 
-Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build`. To exercise authentication, workspace switching, the seed, and database tenant constraints, run `node scripts/smoke.mjs` with `BETTER_AUTH_URL` and `DATABASE_URL` pointing to a running local app and a disposable migrated database. The smoke test creates sample accounts and workspaces.
+Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build`. To exercise authentication, workspace switching, the seed, and database tenant constraints, run `node scripts/smoke.mjs` with `BETTER_AUTH_URL` and `DATABASE_URL` pointing to a running local app and a disposable migrated database. The smoke test creates sample accounts and workspaces. Run `node scripts/contact-campaign-smoke.mjs` with the same local configuration to check the import-to-campaign journey.
 
-Leads can be browsed and opened within the active workspace. AI Agents and Calls support workspace-scoped browser tests. Lead import, outbound phone calls, and campaign execution are gated on the browser voice milestone.
+## Pitch workflow
+
+1. In **Settings**, manage the workspace and team. Owners and admins can issue 48-hour invitation links to share with the intended recipient. Members can import contacts and create campaign drafts. Viewers can browse workspace records.
+2. In **Leads → Import contacts**, upload a UTF-8 CSV or `.xlsx` workbook (2 MB, 1,000 rows), choose a worksheet and default country, and map the contact fields. Review normalized phone numbers and email addresses, skipped duplicates, and held rows before confirming. Correct held rows in the source file and upload it again. PAI retains import receipts and lead provenance without storing the original workbook. Enrichment is deterministic and does not send contact data to an external AI provider.
+3. Publish a saved revision in **AI Agents**, then create a draft in **Campaigns** that uses that revision. The audience preview explains which matching leads have a valid phone and current voice consent for campaign outreach. Imported contacts start without voice consent. The preview does not dispatch calls.
+
+Use synthetic contact data for pitch demos. Telephony and campaign execution are disabled. Migration `0003_workspace_contact_imports_campaigns` adds import receipts and campaign audience configuration. Migration `0004_protect_workspace_tables` enables PostgreSQL row-level security on PAI tables. The Next.js database connection uses the table-owner role and authorizes workspace operations on the server. Public API roles have no row policies.
 
 ## Voice integration
 

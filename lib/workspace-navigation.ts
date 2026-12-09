@@ -6,14 +6,14 @@ export const navigation = [
     { slug: "calls", label: "Calls", available: true },
   ] },
   { name: "Automation", items: [
-    { slug: "campaigns", label: "Campaigns", available: false },
+    { slug: "campaigns", label: "Campaigns", available: true },
     { slug: "agents", label: "AI Agents", available: true },
     { slug: "workflows", label: "Workflows", available: false },
   ] },
   { name: "Intelligence", items: [{ slug: "analytics", label: "Analytics", available: false }] },
   { name: "Administration", items: [
     { slug: "integrations", label: "Integrations", available: false },
-    { slug: "settings", label: "Settings", available: false },
+    { slug: "settings", label: "Settings", available: true },
   ] },
 ] as const;
 
