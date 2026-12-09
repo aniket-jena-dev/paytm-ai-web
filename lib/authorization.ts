@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { member, organization } from "@/db/schema";
+import { hasWorkspacePermission, type WorkspacePermission } from "@/lib/workspace-permissions";
 
 async function readWorkspaceAccess() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -36,8 +37,14 @@ export const getWorkspaceAccess = cache(async () => {
   }
 });
 
-export async function requireOrganization() {
+export async function getAuthorizedWorkspace(permission: WorkspacePermission) {
   const access = await getWorkspaceAccess();
-  if (!access?.active) throw new Error("Organization access required");
+  if (!access?.active || !hasWorkspacePermission(access.active.role, permission)) return null;
   return { user: access.user, organizationId: access.active.id, role: access.active.role };
+}
+
+export async function requireOrganization() {
+  const access = await getAuthorizedWorkspace("workspace:view");
+  if (!access) throw new Error("Organization access required");
+  return access;
 }

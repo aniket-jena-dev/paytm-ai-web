@@ -1,11 +1,12 @@
 import "server-only";
 
 import { getWorkspaceAccess } from "@/lib/authorization";
+import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { voicePresets } from "./contract";
 
 export async function voiceAdmin() {
   const access = await getWorkspaceAccess();
-  if (!access?.active || !["owner", "admin"].includes(access.active.role)) return null;
+  if (!access?.active || !hasWorkspacePermission(access.active.role, "voice:manage")) return null;
   return access.active;
 }
 

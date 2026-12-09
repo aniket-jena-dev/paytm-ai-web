@@ -21,6 +21,23 @@ export const auth = betterAuth({
     },
   },
   emailAndPassword: { enabled: true },
+  // Workspace Settings owns these operations so they all share the same role rules and transaction lock.
+  disabledPaths: [
+    "/organization/update",
+    "/organization/delete",
+    "/organization/update-member-role",
+    "/organization/remove-member",
+    "/organization/leave",
+    "/organization/list-members",
+    "/organization/invite-member",
+    "/organization/accept-invitation",
+    "/organization/reject-invitation",
+    "/organization/cancel-invitation",
+    "/organization/get-invitation",
+    "/organization/list-invitations",
+    "/organization/list-user-invitations",
+    "/organization/get-full-organization",
+  ],
   advanced: { database: { generateId: "uuid" } },
   plugins: [organization({ roles: { ...defaultRoles, viewer: defaultAc.newRole({}) } })],
 });
