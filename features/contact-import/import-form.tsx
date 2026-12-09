@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  contactFields, importOptions, MAX_FILE_BYTES, suggestMapping, type ColumnMapping,
+  contactFields, extraColumns, importOptions, MAX_FILE_BYTES, suggestMapping, type ColumnMapping,
   type ContactField, type ContactPreview, type ImportReceipt, type ReviewStatus,
 } from "./contract";
 
@@ -64,6 +64,7 @@ function ReviewTable({ preview }: { preview: ContactPreview }) {
             <TableHead scope="col">Row</TableHead>
             <TableHead scope="col">Name</TableHead>
             <TableHead scope="col">Phone or email</TableHead>
+            <TableHead scope="col">Additional fields</TableHead>
             <TableHead scope="col">Disposition</TableHead>
           </TableRow>
         </TableHeader>
@@ -75,12 +76,17 @@ function ReviewTable({ preview }: { preview: ContactPreview }) {
               <TableCell className="max-w-60 whitespace-normal break-words">
                 <p>{row.phone}</p><p>{row.email}</p>{!row.phone && !row.email && "—"}
               </TableCell>
+              <TableCell>
+                {Object.keys(row.customFields ?? {}).length ? <details><summary className="cursor-pointer">View fields</summary>
+                  <dl className="grid gap-1 whitespace-normal break-words">{Object.entries(row.customFields ?? {}).map(([key, value]) =>
+                    <div key={key}><dt className="font-medium">{key}</dt><dd>{value}</dd></div>)}</dl></details> : "—"}
+              </TableCell>
               <TableCell className="max-w-64 whitespace-normal">
                 {badge(row.status)}<p className="mt-1 text-xs text-muted-foreground">{row.reason}</p>
               </TableCell>
             </TableRow>
           ))}
-          {!visible.length && <TableRow><TableCell colSpan={4}>No rows match this filter.</TableCell></TableRow>}
+          {!visible.length && <TableRow><TableCell colSpan={5}>No rows match this filter.</TableCell></TableRow>}
         </TableBody>
       </Table>
       {pageCount > 1 && (
@@ -101,6 +107,8 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
   const [file, setFile] = useState<File>();
   const [sheet, setSheet] = useState(1);
   const [inspection, setInspection] = useState<Inspect>();
+  const [mode, setMode] = useState<"general" | "voice">("voice");
+  const [ignored, setIgnored] = useState<number[]>([]);
   const [country, setCountry] = useState("");
   const [mapping, setMapping] = useState<ColumnMapping>({});
   const [preview, setPreview] = useState<ContactPreview>();
@@ -110,6 +118,9 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
 
   async function inspect(chosen: File, number: number) {
     setBusy("Reading file…");
+    setFile(undefined);
+    setInspection(undefined);
+    setIgnored([]);
     setError("");
     setPreview(undefined);
     setReceipt(undefined);
@@ -128,7 +139,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
     const chosen = event.target.files?.[0];
     event.target.value = "";
     if (!chosen) return;
-    if (chosen.size > MAX_FILE_BYTES) { setError("Choose a file no larger than 2 MB."); return; }
+    if (chosen.size > MAX_FILE_BYTES) { setFile(undefined); setInspection(undefined); setReceipt(undefined); setPreview(undefined); setError("Choose a file no larger than 2 MB."); return; }
     void inspect(chosen, 1);
   }
 
@@ -137,7 +148,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
     if (!file || busy) return;
     setReceipt(undefined);
     setPreview(undefined);
-    const options = importOptions.safeParse({ country, sheet, mapping });
+    const options = importOptions.safeParse({ country, sheet, mapping, mode, ignored });
     if (!options.success) {
       setError(country ? options.error.issues[0].message : "Choose the country to use for local phone numbers.");
       return;
@@ -179,6 +190,17 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
         <CardContent>
           <form className="grid gap-4" onSubmit={buildPreview}>
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="import-mode">Import purpose</FieldLabel>
+                <Select value={mode} disabled={!!busy} onValueChange={(value) => {
+                  setMode(value === "voice" ? "voice" : "general"); setPreview(undefined); setReceipt(undefined);
+                }}>
+                  <SelectTrigger id="import-mode"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectGroup><SelectItem value="voice">Voice campaign audience</SelectItem>
+                    <SelectItem value="general">General lead list</SelectItem></SelectGroup></SelectContent>
+                </Select>
+                <FieldDescription>{mode === "voice" ? "Each contact needs a name and phone number." : "Provide a phone number or email address."} <a className="lead-link" href="/contact-template.csv" download>Download CSV template</a></FieldDescription>
+              </Field>
               <Field>
                 <FieldLabel htmlFor="contacts-file">Contact file</FieldLabel>
                 <Input id="contacts-file" type="file" accept=".csv,.xlsx" disabled={!!busy} onChange={upload}
@@ -232,6 +254,16 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
                 ))}
               </FieldGroup>
             )}
+            {inspection && extraColumns(inspection.headers, mapping).length > 0 && <fieldset disabled={!!busy}>
+              <legend className="mb-2 font-medium">Additional lead fields</legend>
+              <p className="mb-2 text-sm text-muted-foreground">Keep selected columns on the lead profile. Remove any sensitive data before uploading.</p>
+              <div className="flex flex-wrap gap-3">{extraColumns(inspection.headers, mapping).map(({ index, label, privateField }) =>
+                <label className="flex items-center gap-2" key={index}>
+                  <input type="checkbox" disabled={privateField} checked={!privateField && !ignored.includes(index)} onChange={(event) => {
+                    setIgnored(event.target.checked ? ignored.filter((item) => item !== index) : [...ignored, index]);
+                    setPreview(undefined); setReceipt(undefined);
+                  }} />{label}{privateField && " (excluded)"}</label>)}</div>
+            </fieldset>}
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={!inspection?.rowCount || !!busy}>Preview contacts</Button>
               {busy && <p role="status" className="text-sm text-muted-foreground">{busy}</p>}
@@ -261,7 +293,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
         <Alert>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <p role="status">{receipt.imported} imported, {receipt.duplicate} duplicates skipped, {receipt.review} held for review.</p>
-            <Button asChild variant="outline" size="sm"><Link href="/leads">View leads</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link href={"/leads?batch=" + receipt.batchId}>View imported leads</Link></Button>
           </AlertDescription>
         </Alert>
       )}

@@ -103,7 +103,7 @@ export async function createContactPreview(workspace: Workspace, file: ContactFi
       operatorId: workspace.user.id, filename: file.name, fileHash: file.fingerprint, options,
       reviewHash: fingerprintReview(rows),
     }),
-    rows: rows.map(({ row, status, reason, name, phone, email }) => ({ row, status, reason, name, phone, email })),
+    rows: rows.map(({ row, status, reason, name, phone, email, customFields }) => ({ row, status, reason, name, phone, email, customFields })),
     summary: summarize(rows),
   };
 }
@@ -142,9 +142,9 @@ export async function confirmContactImport(workspace: Workspace, file: ContactFi
     const accepted = rows.flatMap((row) => row.status === "ready" && row.contact ? [row.contact] : []);
     if (!accepted.length) throw new ImportError("No rows are ready to import.");
     const sheet = file.sheets[file.selectedSheet - 1].slice(0, 120);
-    await tx.insert(leads).values(accepted.map(({ row, ...contact }) => ({
+    await tx.insert(leads).values(accepted.map(({ row, customFields, ...contact }) => ({
       ...contact, organizationId, acquisitionSource: AUTHENTICATED_SOURCE,
-      metadata: { contactImport: { batchId: preview.batchId, filename: file.name, sheet, row } },
+      metadata: { customFields, contactImport: { batchId: preview.batchId, filename: file.name, sheet, row } },
     })));
 
     const { duplicate, review } = summarize(rows);

@@ -41,7 +41,7 @@ async function ImportContent() {
               <TableBody>{batches.map((batch) => (
                 <TableRow key={batch.id}>
                   <TableCell className="max-w-64 whitespace-normal break-words">
-                    {batch.filename}<p className="text-xs text-muted-foreground">{batch.sheet}</p>
+                    <Link className="lead-link" href={"/leads?batch=" + batch.id}>{batch.filename}</Link><p className="text-xs text-muted-foreground">{batch.sheet}</p>
                   </TableCell>
                   <TableCell>{batch.imported}</TableCell><TableCell>{batch.duplicates}</TableCell><TableCell>{batch.review}</TableCell>
                   <TableCell><time dateTime={batch.createdAt.toISOString()}>{importDate.format(batch.createdAt)}</time></TableCell>

@@ -39,7 +39,11 @@ export const importOptions = z.strictObject({
   sheet: z.number().int().min(1).max(20),
   country: z.string().regex(/^[A-Z]{2}$/),
   mapping: mappingSchema,
-});
+  mode: z.enum(["general", "voice"]).default("general"),
+  ignored: z.array(z.number().int().min(0).max(MAX_COLUMNS - 1)).max(MAX_COLUMNS).default([]),
+}).refine(({ mode, mapping }) => mode !== "voice" ||
+  (mapping.phone !== undefined && (mapping.name !== undefined || mapping.firstName !== undefined)),
+  "For a voice audience, map a name and a phone number.");
 export type ImportOptions = z.infer<typeof importOptions>;
 export type ImportRow = { number: number; cells: string[] };
 export type ContactFile = {
@@ -51,6 +55,7 @@ export type ContactFile = {
   rows: ImportRow[];
 };
 export type Contact = {
+  customFields: Record<string, string>;
   row: number;
   firstName: string;
   lastName: string | null;
@@ -67,6 +72,7 @@ export type ReviewedRow = {
   name: string;
   phone: string;
   email: string;
+  customFields?: Record<string, string>;
   contact?: Contact;
 };
 export type ImportSummary = { ready: number; duplicate: number; review: number };
@@ -98,3 +104,20 @@ export function suggestMapping(headers: string[]): ColumnMapping {
 }
 
 export class ImportError extends Error {}
+
+export function extraColumns(headers: string[], mapping: ColumnMapping) {
+  const mapped = new Set(Object.values(mapping));
+  const used = new Set<string>();
+  return headers.flatMap((header, index) => {
+    if (mapped.has(index)) return [];
+    const normalized = header.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const privateField = /password|passcode|credential|pin(number|code)?$|onetime(password|code)|otp|card(number|no|details)|cvv|cvc|apikey|accesstoken/.test(normalized);
+    const raw = header.trim() || "Column " + (index + 1);
+    const base = Object.hasOwn(Object.prototype, raw) ? "Column " + (index + 1) + " · " + raw : raw;
+    let label = base;
+    let suffix = 2;
+    while (used.has(label)) label = base + " (" + suffix++ + ")";
+    used.add(label);
+    return [{ index, label, privateField }];
+  });
+}

@@ -1,7 +1,7 @@
 import { getCountries, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { z } from "zod";
 import {
-  ImportError, type Contact, type ContactFile, type ImportOptions, type ImportSummary, type ReviewedRow,
+  extraColumns, ImportError, type Contact, type ContactFile, type ImportOptions, type ImportSummary, type ReviewedRow,
 } from "./contract";
 
 export type ExistingContact = { id: string; phone: string | null; email: string | null; deletedAt: Date | null };
@@ -35,6 +35,7 @@ export function normalizeRows(file: ContactFile, options: ImportOptions): Review
   }
 
   const mapping = options.mapping;
+  const extras = extraColumns(file.headers, mapping).filter((column) => !column.privateField && !options.ignored.includes(column.index));
   return file.rows.map(({ number, cells }) => {
     const read = (index?: number) => index === undefined ? "" : clean(cells[index] ?? "");
     const name = read(mapping.name);
@@ -51,6 +52,9 @@ export function normalizeRows(file: ContactFile, options: ImportOptions): Review
     if (cells.slice(file.headers.length).some((value) => value.trim())) {
       return { ...preview, status: "review", reason: "Row contains more values than the source header" };
     }
+    if (options.mode === "voice" && (!phone || !(read(mapping.firstName) || given))) {
+      return { ...preview, status: "review", reason: "Voice audience rows require a name and phone number" };
+    }
     if (!phone && !email) return { ...preview, status: "review", reason: "Missing phone and email" };
     if (phone && !normalizedPhone) return { ...preview, status: "review", reason: "Invalid phone for the selected country" };
     if (email && !emailSchema.safeParse(email).success) return { ...preview, status: "review", reason: "Invalid email address" };
@@ -59,11 +63,19 @@ export function normalizeRows(file: ContactFile, options: ImportOptions): Review
       return { ...preview, status: "review", reason: "Mapped field is too long or contains invalid text" };
     }
 
+    const customFields = Object.fromEntries(extras.flatMap(({ index, label }) => {
+      const value = (cells[index] ?? "").trim();
+      return value ? [[label, value]] : [];
+    }));
+    if (Object.entries(customFields).some(([key, value]) => key.includes("\u0000") || value.includes("\u0000"))) {
+      return { ...preview, status: "review", reason: "Extra column contains invalid text" };
+    }
     const contact: Contact = {
+      customFields,
       row: number, firstName, lastName, phone: normalizedPhone?.number ?? null, email: email || null,
       productInterest: productInterest || null, preferredLanguage: preferredLanguage || null,
     };
-    return { ...preview, phone: contact.phone ?? "", status: "ready", reason: "Ready to import", contact };
+    return { ...preview, customFields, phone: contact.phone ?? "", status: "ready", reason: "Ready to import", contact };
   });
 }
 

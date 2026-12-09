@@ -94,3 +94,19 @@ test("holds incoming phone and email when they match different workspace leads",
   assert.equal(result[0].status, "review");
   assert.match(result[0].reason, /different workspace contacts/);
 });
+
+test("voice imports require a name and phone and preserve selected extra columns independently of provenance", async () => {
+  const file = await parseContactFile(new File([[
+    "name,phone_number,email,City,City,contactImport,Password,Ignore",
+    "Demo,+12025550142,demo@example.test,Pune,Delhi,user value,private,omit",
+    ",+12025550143,noname@example.test,,,,,",
+    "Email Only,,only@example.test,,,,,",
+  ].join("\n")], "voice.csv"), 1);
+  const mapping = suggestMapping(file.headers);
+  const voice = importOptions.parse({ sheet: 1, country: "US", mode: "voice", mapping, ignored: [7] });
+  const rows = normalizeRows(file, voice);
+  assert.deepEqual(rows[0].contact?.customFields, { City: "Pune", "City (2)": "Delhi", contactImport: "user value" });
+  assert.deepEqual(rows.map((r) => r.status), ["ready", "review", "review"]);
+  assert.equal(normalizeRows(file, { ...voice, mode: "general" })[2].status, "ready");
+  assert.equal(importOptions.safeParse({ ...voice, mapping: { email: 2 } }).success, false);
+});
