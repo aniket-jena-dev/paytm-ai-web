@@ -1,9 +1,13 @@
 import { z } from "zod";
 
 const preset = z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
+export const MAX_SYSTEM_PROMPT_LENGTH = 12_000;
+export const systemPrompt = z.string().trim().min(1).max(MAX_SYSTEM_PROMPT_LENGTH)
+  .refine((value) => !value.includes("\x00"), "Remove null characters from the prompt.");
+
 export const agentConfig = z.strictObject({
   name: z.string().trim().min(1).max(100),
-  systemPrompt: z.string().trim().min(1).max(12000),
+  systemPrompt,
   firstMessage: z.string().trim().min(1).max(1000),
   language: z.string().trim().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/),
   stt: z.strictObject({ provider: z.literal("deepgram"), model: preset }),

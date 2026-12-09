@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { agentConfig } from "@/features/voice/contract";
-import { createDraft, publishDraft, updateDraft } from "@/features/voice/agents";
+import { createDraft, findAgent, publishDraft, updateDraft } from "@/features/voice/agents";
+import { archiveAgentPrompt } from "@/features/voice/prompt-storage";
 import { problem, readJson, sameOrigin, voiceAdmin } from "@/features/voice/server";
 
 const input = z.discriminatedUnion("operation", [
@@ -25,6 +26,16 @@ export async function POST(request: Request) {
     if (version === null) return problem("Agent not found.", 404);
     if (version === "invalid") return problem("Save a complete draft before publishing.", 409);
     return Response.json({ id: command.agentId, version });
+  }
+
+  if (command.operation === "save" && !await findAgent(workspace.id, command.agentId)) {
+    return problem("Agent not found.", 404);
+  }
+
+  try {
+    await archiveAgentPrompt(workspace.id, command.config.systemPrompt);
+  } catch {
+    return problem("Could not store the system prompt. Try again.", 503);
   }
 
   const [agent] = command.operation === "create"

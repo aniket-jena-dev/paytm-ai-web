@@ -42,3 +42,7 @@ Leads can be browsed and opened within the active workspace. AI Agents and Calls
 Configure the optional voice variables in `.env.local` and implement the [voice service v1 contract](docs/voice-service-v1.md) in your Pipecat service. Apply the additive migration to a disposable local database first.
 
 For a control-plane smoke test, run PAI with `VOICE_SERVICE_URL=http://127.0.0.1:3045` and distinct `VOICE_SERVICE_TOKEN` and `VOICE_WEBHOOK_SECRET` values of at least 32 characters. Run `node scripts/voice-smoke.mjs` with the same voice variables, `BETTER_AUTH_URL`, and local `DATABASE_URL`. The test starts its own fake service and validates provisioning and callbacks without audio.
+
+## Agent prompt files
+
+In **AI Agents**, choose a UTF-8 `.txt` or Markdown file, review the imported system prompt, and save the draft. The voice service uses the saved prompt snapshot. With `GCS_AGENT_PROMPTS_BUCKET` set, PAI also archives saved prompt text in the private Cloud Storage bucket using Application Default Credentials. This is a server-side upload with workspace-scoped immutable object names. Keep the bucket private and give the runtime identity `storage.objects.create` permission on that bucket. Local prompt import also works without a bucket.
