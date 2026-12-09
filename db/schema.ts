@@ -16,6 +16,17 @@ export const invitation = pgTable("invitation", { id: id(), organizationId: uuid
 export const agents = pgTable("agents", { id: id(), organizationId: uuid("organization_id").notNull().references(() => organization.id), name: text("name").notNull(), description: text("description"), agentType: text("agent_type").notNull(), systemPrompt: text("system_prompt"), firstMessage: text("first_message"), supportedLanguages: jsonb("supported_languages"), llmConfiguration: jsonb("llm_configuration"), sttConfiguration: jsonb("stt_configuration"), ttsConfiguration: jsonb("tts_configuration"), extractionSchema: jsonb("extraction_schema"), toolConfiguration: jsonb("tool_configuration"), status: text("status").notNull().default("draft"), createdAt: created(), updatedAt: updated() }, t => [index("agents_org_idx").on(t.organizationId),
   uniqueIndex("agents_org_id_idx").on(t.organizationId, t.id)
 ]);
+export const agentRevisions = pgTable("agent_revisions", {
+  id: id(),
+  organizationId: uuid("organization_id").notNull().references(() => organization.id),
+  agentId: uuid("agent_id").notNull(),
+  version: integer("version").notNull(),
+  configuration: jsonb("configuration").notNull(),
+  createdAt: created(),
+}, t => [
+  uniqueIndex("agent_revisions_agent_version_idx").on(t.organizationId, t.agentId, t.version),
+  foreignKey({ name: "agent_revisions_agent_tenant_fk", columns: [t.organizationId, t.agentId], foreignColumns: [agents.organizationId, agents.id] }),
+]);
 export const workflows = pgTable("workflows", { id: id(), organizationId: uuid("organization_id").notNull().references(() => organization.id), name: text("name").notNull(), description: text("description"), triggerType: text("trigger_type"), definition: jsonb("definition"), version: integer("version").notNull().default(1), status: text("status").notNull().default("draft"), createdAt: created(), updatedAt: updated() }, t => [
   uniqueIndex("workflows_org_id_idx").on(t.organizationId, t.id)
 ]);
@@ -35,7 +46,7 @@ export const conversations = pgTable("conversations", { id: id(), organizationId
   index("conversations_org_started_idx").on(t.organizationId, t.startedAt)
 ]);
 export const messages = pgTable("messages", { id: id(), conversationId: uuid("conversation_id").notNull().references(() => conversations.id), direction: text("direction").notNull(), senderType: text("sender_type").notNull(), messageType: text("message_type").notNull(), content: text("content"), externalMessageId: text("external_message_id"), deliveryStatus: text("delivery_status"), metadata: jsonb("metadata"), createdAt: created() });
-export const calls = pgTable("calls", { id: id(), organizationId: uuid("organization_id").notNull().references(() => organization.id), leadId: uuid("lead_id").references(() => leads.id), conversationId: uuid("conversation_id").references(() => conversations.id), agentId: uuid("agent_id").references(() => agents.id), campaignId: uuid("campaign_id").references(() => campaigns.id), direction: text("direction").notNull(), status: text("status").notNull(), externalCallId: text("external_call_id"), duration: integer("duration"), recordingObjectKey: text("recording_object_key"), transcript: jsonb("transcript"), summary: text("summary"), sentiment: text("sentiment"), extractedData: jsonb("extracted_data"), outcome: text("outcome"), startedAt: timestamp("started_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }) }, t => [
+export const calls = pgTable("calls", { id: id(), organizationId: uuid("organization_id").notNull().references(() => organization.id), leadId: uuid("lead_id").references(() => leads.id), conversationId: uuid("conversation_id").references(() => conversations.id), agentId: uuid("agent_id").references(() => agents.id), campaignId: uuid("campaign_id").references(() => campaigns.id), direction: text("direction").notNull(), kind: text("kind").notNull().default("production"), testConfiguration: jsonb("test_configuration"), testExpiresAt: timestamp("test_expires_at", { withTimezone: true }), status: text("status").notNull(), externalCallId: text("external_call_id"), duration: integer("duration"), recordingObjectKey: text("recording_object_key"), transcript: jsonb("transcript"), summary: text("summary"), sentiment: text("sentiment"), extractedData: jsonb("extracted_data"), outcome: text("outcome"), startedAt: timestamp("started_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }) }, t => [
   foreignKey({ name: "calls_leads_tenant_fk", columns: [t.organizationId, t.leadId], foreignColumns: [leads.organizationId, leads.id] }),
   foreignKey({ name: "calls_conversations_tenant_fk", columns: [t.organizationId, t.conversationId], foreignColumns: [conversations.organizationId, conversations.id] }),
   foreignKey({ name: "calls_agents_tenant_fk", columns: [t.organizationId, t.agentId], foreignColumns: [agents.organizationId, agents.id] }),

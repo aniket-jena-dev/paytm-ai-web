@@ -1,0 +1,22 @@
+# PAI voice service contract v1
+
+PAI owns workspace authorization, agent drafts and published revisions, and test-call records. The Pipecat service owns provider credentials, audio, and media transport. This contract uses an operator-authorized browser microphone and has no phone number, lead, campaign, or outbound dispatch in Phase 1.
+
+## Configuration
+
+Set `VOICE_SERVICE_URL` to the trusted service origin, `VOICE_SERVICE_TOKEN` to a server-to-server bearer secret, and `VOICE_WEBHOOK_SECRET` to a separate HMAC secret. Use HTTPS outside loopback. Configure `BETTER_AUTH_URL` as the public PAI origin. Do not place the voice secrets in browser configuration.
+
+## Provision and connect
+
+1. PAI creates a test call with a UUID, workspace ownership and a frozen saved draft. PAI sends `POST /v1/test-sessions` to the service with the server bearer token and JSON `{ version: 1, callId, agent, eventUrl }`. The agent object contains `name`, `systemPrompt`, `firstMessage`, `language`, `stt: { provider, model }`, `llm: { provider, model }`, and `tts: { provider, voice }`. Identifiers are service-owned presets. Accept only a configured PAI callback origin. Provision idempotently by callId.
+2. Return JSON `{ version: 1, token, expiresAt, offerUrl, iceServers }`. Expiry is an ISO 8601 UTC timestamp within 5 minutes. Use an opaque bearer credential bound to this call and allow one negotiation. Use absolute same-origin offer URLs. ICE servers are optional and can include short-lived TURN credentials.
+3. The browser requests permission to use the microphone and posts `{ type: "offer", sdp }` directly to offerUrl with the short-lived bearer token. Use a complete non-trickle offer. Return JSON `{ type: "answer", sdp }` with complete ICE candidates. Permit CORS only from configured PAI origins for POST and the Authorization and Content-Type headers. The browser never receives the server bearer token. The service should expire unused sessions, close when the peer disconnects, and enforce a 10-minute media limit.
+4. PAI can send `DELETE /v1/test-sessions/{callId}` with the server bearer to end the call. Acknowledge repeated deletes. Send a signed terminal event even when the operator ends an already-connected call. PAI closes its local microphone and peer immediately, even if this request fails.
+
+## Lifecycle events
+
+Send JSON to the exact eventUrl from provision. Shape: `{ version: 1, id, callId, type, occurredAt, durationSeconds?, outcome? }`. IDs are UUIDs and remain unchanged on retries. The type is `connected`, `completed`, `failed`, or `cancelled`. Use ISO 8601 UTC for occurredAt, 0–600 seconds for durationSeconds, and a short non-sensitive outcome. Do not send audio, provider secrets, transcripts, or customer details in Phase 1.
+
+Set `X-PAI-Timestamp` to current Unix seconds and `X-PAI-Signature` to `sha256=<lowercase hex>`, using HMAC-SHA256 over the bytes of `timestamp + "." + rawBody`. Re-sign retries with a fresh timestamp. PAI rejects over-five-minute skew, deduplicates by event ID, and prevents later events from replacing a terminal state. An acknowledged duplicate returns 200. The service should retry transient transport and 5xx errors, not other 4xx errors.
+
+A fake service used by the local smoke check validates provisioning and signed state transitions. It does not return a working media answer or connect to Deepgram, Gemini or TTS.

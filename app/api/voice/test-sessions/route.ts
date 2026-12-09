@@ -1,0 +1,80 @@
+import { and, eq, notInArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { calls } from "@/db/schema";
+import { findAgent, savedConfig } from "@/features/voice/agents";
+import { terminalStatuses, voiceConnection } from "@/features/voice/contract";
+import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return problem("Invalid request origin.", 403);
+  const workspace = await voiceAdmin();
+  if (!workspace) return problem("Workspace owner or admin access required.", 403);
+  const input = z.strictObject({ agentId: z.uuid() }).safeParse(await readJson(request));
+  if (!input.success) return problem("Invalid agent ID.", 400);
+  const agent = await findAgent(workspace.id, input.data.agentId);
+  if (!agent) return problem("Agent not found.", 404);
+  const config = savedConfig(agent);
+  if (!config.success) return problem("Save a complete draft before testing.", 409);
+  const service = voiceService();
+  if (!service) return problem("Voice service is not configured.", 503);
+
+  const [call] = await db.insert(calls).values({
+    organizationId: workspace.id, agentId: agent.id, kind: "browser_test", direction: "browser",
+    status: "connecting", testConfiguration: config.data, testExpiresAt: new Date(Date.now() + 15 * 60_000),
+  }).returning({ id: calls.id });
+
+  try {
+    const response = await fetch(new URL("/v1/test-sessions", service.url), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(8_000),
+      headers: { authorization: "Bearer " + service.token, "content-type": "application/json" },
+      body: JSON.stringify({ version: 1, callId: call.id, agent: config.data, eventUrl: service.eventUrl }),
+    });
+    if (!response.ok) throw new Error("Provisioning rejected");
+    const body = await readBody(response, 32 * 1024);
+    const connection = voiceConnection.parse(body && JSON.parse(body.toString("utf8")));
+    const offer = new URL(connection.offerUrl);
+    const ttl = Date.parse(connection.expiresAt) - Date.now();
+    if (offer.origin !== service.url.origin || offer.username || offer.password || offer.hash || ttl <= 0 || ttl > 300_000) {
+      throw new Error("Invalid connection");
+    }
+    return Response.json({ callId: call.id, ...connection }, { headers: { "cache-control": "no-store" } });
+  } catch {
+    await db.update(calls).set({ status: "failed", endedAt: new Date(), outcome: "Voice session could not be started" })
+      .where(and(eq(calls.id, call.id), eq(calls.status, "connecting")));
+    return problem("The voice service did not start the test. Try again.", 502);
+  }
+}
+
+export async function DELETE(request: Request) {
+  if (!sameOrigin(request)) return problem("Invalid request origin.", 403);
+  const workspace = await voiceAdmin();
+  if (!workspace) return problem("Workspace owner or admin access required.", 403);
+  const input = z.strictObject({ callId: z.uuid(), reason: z.enum(["ended", "connection_failed"]) })
+    .safeParse(await readJson(request));
+  if (!input.success) return problem("Invalid test session.", 400);
+
+  const where = and(eq(calls.id, input.data.callId), eq(calls.organizationId, workspace.id), eq(calls.kind, "browser_test"));
+  const [call] = await db.select({ id: calls.id, status: calls.status }).from(calls).where(where);
+  if (!call) return problem("Test session not found.", 404);
+  const service = voiceService();
+  if (terminalStatuses.some((status) => status === call.status)) return new Response(null, { status: 204 });
+  let acknowledged = false;
+  if (service) {
+    try {
+      const response = await fetch(new URL("/v1/test-sessions/" + call.id, service.url), {
+        method: "DELETE", redirect: "error", signal: AbortSignal.timeout(4_000),
+        headers: { authorization: "Bearer " + service.token },
+      });
+      acknowledged = response.ok;
+    } catch { /* The browser has closed its peer. The service also enforces expiry. */ }
+  }
+  const failed = input.data.reason === "connection_failed";
+  const awaitingCompletion = sql`${acknowledged && !failed} and ${calls.status} in ('connected', 'ending')`;
+  await db.update(calls).set({
+    status: sql`case when ${awaitingCompletion} then 'ending' else ${failed ? "failed" : "cancelled"} end`,
+    endedAt: sql`case when ${awaitingCompletion} then null else now() end`,
+    outcome: sql`case when ${awaitingCompletion} then null else ${failed ? "Browser connection failed" : "Operator ended the test"} end`,
+  }).where(and(where, notInArray(calls.status, [...terminalStatuses])));
+  return new Response(null, { status: 204 });
+}

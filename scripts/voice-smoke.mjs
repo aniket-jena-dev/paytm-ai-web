@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import { createHmac, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import pg from "pg";
+
+const base = new URL(process.env.BETTER_AUTH_URL);
+const fake = new URL(process.env.VOICE_SERVICE_URL);
+const database = new URL(process.env.DATABASE_URL);
+for (const endpoint of [base, fake, database]) assert(["localhost", "127.0.0.1"].includes(endpoint.hostname));
+const token = process.env.VOICE_SERVICE_TOKEN;
+const secret = process.env.VOICE_WEBHOOK_SECRET;
+assert(token?.length >= 32 && secret?.length >= 32 && token !== secret);
+
+const provisioned = new Map();
+const service = createServer(async (req, res) => {
+  if (req.headers.authorization !== "Bearer " + token) { res.writeHead(401).end(); return; }
+  if (req.method === "POST" && req.url === "/v1/test-sessions") {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString());
+    provisioned.set(body.callId, body);
+    if (body.agent.name === "Timeout fixture") return;
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+      version: 1, token: randomUUID(), expiresAt: new Date(Date.now() + 120_000).toISOString(),
+      offerUrl: new URL("/offer/" + body.callId, fake).href,
+    }));
+    return;
+  }
+  if (req.method === "DELETE" && req.url.startsWith("/v1/test-sessions/")) { res.writeHead(204).end(); return; }
+  res.writeHead(404).end();
+});
+
+function session() {
+  const cookies = new Map();
+  return async (path, data, method = "POST", origin = base.origin) => {
+    const response = await fetch(new URL(path, base), {
+      method, redirect: "manual",
+      headers: {
+        origin, "content-type": "application/json",
+        cookie: [...cookies].map(([key, value]) => key + "=" + value).join("; "),
+      },
+      ...(data !== undefined && { body: JSON.stringify(data) }),
+    });
+    for (const cookie of response.headers.getSetCookie()) {
+      const pair = cookie.split(";")[0];
+      cookies.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
+    }
+    return response;
+  };
+}
+
+async function json(response) {
+  assert.equal(response.status, 200, "Unexpected response from " + new URL(response.url).pathname);
+  return response.json();
+}
+function eventFor(callId, type) {
+  return { version: 1, id: randomUUID(), callId, type, occurredAt: new Date().toISOString() };
+}
+async function sendEvent(url, event, age = 0, valid = true) {
+  assert.equal(new URL(url).origin, base.origin);
+  const body = JSON.stringify(event);
+  const stamp = String(Math.floor(Date.now() / 1000) - age);
+  const digest = createHmac("sha256", valid ? secret : token).update(stamp + "." + body).digest("hex");
+  return fetch(url, { method: "POST", headers: {
+    "content-type": "application/json", "x-pai-timestamp": stamp, "x-pai-signature": "sha256=" + digest,
+  }, body });
+}
+await new Promise((resolve, reject) => {
+  service.once("error", reject);
+  service.listen(Number(fake.port), fake.hostname, resolve);
+});
+const db = new pg.Client({ connectionString: database.href });
+const agentPath = "/api/voice/agents";
+const testPath = "/api/voice/test-sessions";
+const owner = session();
+const other = session();
+const suffix = randomUUID().slice(0, 8);
+const config = {
+  name: "Voice smoke", systemPrompt: "Answer simple questions about onboarding.",
+  firstMessage: "Hello. I’m an AI test agent.", language: "en-IN",
+  stt: { provider: "deepgram", model: "test-model" },
+  llm: { provider: "gemini", model: "test-model" },
+  tts: { provider: "test-tts", voice: "test-voice" },
+};
+
+try {
+  await db.connect();
+  const workspace = async (client, prefix) => {
+    await json(await client("/api/auth/sign-up/email", {
+      name: "Voice Tester", email: prefix + suffix + "@example.test", password: randomUUID(),
+    }));
+    return json(await client("/api/auth/organization/create", { name: prefix + suffix, slug: prefix + suffix }));
+  };
+  const org = await workspace(owner, "voice-");
+  await workspace(other, "other-voice-");
+  assert.equal((await owner(agentPath, { operation: "create", config }, "POST", "https://elsewhere.example")).status, 403);
+  const { id } = await json(await owner(agentPath, { operation: "create", config }));
+  assert.equal((await owner(agentPath, { operation: "create", config: { ...config, language: "invalid_code" } })).status, 400);
+  assert.equal((await owner(agentPath, { operation: "create", config: { ...config, tts: { ...config.tts, apiKey: "credential" } } })).status, 400);
+  assert.equal((await other(testPath, { agentId: id })).status, 404);
+  assert.equal((await other(agentPath, { operation: "publish", agentId: id })).status, 404);
+  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 1);
+  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 1);
+
+  const draft = { ...config, firstMessage: "Updated draft" };
+  await json(await owner(agentPath, { operation: "save", agentId: id, config: draft }));
+  const call = await json(await owner(testPath, { agentId: id }));
+  const provision = provisioned.get(call.callId);
+  assert.deepEqual(provision.agent, draft);
+  assert.equal((await other(testPath, { callId: call.callId, reason: "ended" }, "DELETE")).status, 404);
+  const connected = eventFor(call.callId, "connected");
+  assert.equal((await sendEvent(provision.eventUrl, connected, 0, false)).status, 401);
+  assert.equal((await sendEvent(provision.eventUrl, connected, 600)).status, 401);
+  assert.equal((await sendEvent(provision.eventUrl, connected)).status, 200);
+  assert.equal((await owner(testPath, { callId: call.callId, reason: "ended" }, "DELETE")).status, 204);
+  assert.equal((await db.query("select status from calls where id = $1", [call.callId])).rows[0].status, "ending");
+  const done = { ...eventFor(call.callId, "completed"), durationSeconds: 12 };
+  assert.equal((await sendEvent(provision.eventUrl, done)).status, 200);
+  assert.equal((await sendEvent(provision.eventUrl, done)).status, 200);
+  assert.equal((await sendEvent(provision.eventUrl, eventFor(call.callId, "failed"))).status, 200);
+  assert.equal((await sendEvent(provision.eventUrl, eventFor(call.callId, "connected"))).status, 200);
+
+  const { rows: [record] } = await db.query(
+    "select organization_id, status, kind, lead_id, campaign_id, duration from calls where id = $1", [call.callId],
+  );
+  assert.deepEqual(record, {
+    organization_id: org.id, status: "completed", kind: "browser_test", lead_id: null, campaign_id: null, duration: 12,
+  });
+  const receipts = await db.query("select id from webhook_events where external_event_id = $1", [done.id]);
+  assert.equal(receipts.rowCount, 1);
+  const list = await (await owner("/calls", undefined, "GET")).text();
+  assert(list.includes("Browser test") && list.includes("completed"));
+  const overview = await (await owner("/overview", undefined, "GET")).text();
+  assert(/Completed calls<\/dt><dd><span class="sr-only">0<\/span>/.test(overview), "Browser tests must not increment the completed calls metric");
+
+  assert(!(await (await other("/calls", undefined, "GET")).text()).includes("Voice smoke"));
+  const { rows: [operator] } = await db.query("select id from \"user\" where email = $1", ["other-voice-" + suffix + "@example.test"]);
+  await db.query("insert into member (organization_id, user_id, role) values ($1, $2, 'viewer')", [org.id, operator.id]);
+  await json(await other("/api/auth/organization/set-active", { organizationId: org.id }));
+  assert.equal((await other(testPath, { agentId: id })).status, 403);
+  assert.equal((await other(agentPath, { operation: "create", config })).status, 403);
+  const restricted = await (await other("/agents", undefined, "GET")).text();
+  assert(restricted.includes("Agent management is restricted") && !restricted.includes("Voice smoke"));
+
+  const failureCall = await json(await owner(testPath, { agentId: id }));
+  assert.equal((await owner(testPath, { callId: failureCall.callId, reason: "connection_failed" }, "DELETE")).status, 204);
+  assert.equal((await db.query("select status from calls where id = $1", [failureCall.callId])).rows[0].status, "failed");
+  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 2);
+  const revisions = await db.query("select configuration from agent_revisions where agent_id = $1 order by version", [id]);
+  assert.deepEqual(revisions.rows.map(({ configuration }) => configuration.firstMessage), [config.firstMessage, draft.firstMessage]);
+
+  await json(await owner(agentPath, { operation: "save", agentId: id, config: { ...draft, name: "Timeout fixture" } }));
+  assert.equal((await owner(testPath, { agentId: id })).status, 502);
+  const { rows: [timeout] } = await db.query("select status from calls where agent_id = $1 and outcome = 'Voice session could not be started'", [id]);
+  assert.equal(timeout.status, "failed");
+  console.log("Voice smoke passed: drafts, revisions, provisioning, event authenticity and deduplication, timeout, and workspace access.");
+} finally {
+  await db.end();
+  service.closeAllConnections();
+  await new Promise((resolve) => service.close(resolve));
+}

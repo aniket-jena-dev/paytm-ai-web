@@ -35,4 +35,10 @@ The seed adds five labeled sample leads and a simulated Demat onboarding convers
 
 Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build`. To exercise authentication, workspace switching, the seed, and database tenant constraints, run `node scripts/smoke.mjs` with `BETTER_AUTH_URL` and `DATABASE_URL` pointing to a running local app and a disposable migrated database. The smoke test creates sample accounts and workspaces.
 
-Leads can be browsed and opened within the active workspace. Lead mutations, campaigns, agents, the inbox, calls, and workflows still need their operational screens. External providers are disconnected.
+Leads can be browsed and opened within the active workspace. AI Agents and Calls support workspace-scoped browser tests. Lead import, outbound phone calls, and campaign execution are gated on the browser voice milestone.
+
+## Voice integration
+
+Configure the optional voice variables in `.env.local` and implement the [voice service v1 contract](docs/voice-service-v1.md) in your Pipecat service. Apply the additive migration to a disposable local database first.
+
+For a control-plane smoke test, run PAI with `VOICE_SERVICE_URL=http://127.0.0.1:3045` and distinct `VOICE_SERVICE_TOKEN` and `VOICE_WEBHOOK_SECRET` values of at least 32 characters. Run `node scripts/voice-smoke.mjs` with the same voice variables, `BETTER_AUTH_URL`, and local `DATABASE_URL`. The test starts its own fake service and validates provisioning and callbacks without audio.

@@ -3,11 +3,11 @@ export const navigation = [
     { slug: "overview", label: "Overview", available: true },
     { slug: "leads", label: "Leads", available: true },
     { slug: "conversations", label: "Conversations", available: false },
-    { slug: "calls", label: "Calls", available: false },
+    { slug: "calls", label: "Calls", available: true },
   ] },
   { name: "Automation", items: [
     { slug: "campaigns", label: "Campaigns", available: false },
-    { slug: "agents", label: "AI Agents", available: false },
+    { slug: "agents", label: "AI Agents", available: true },
     { slug: "workflows", label: "Workflows", available: false },
   ] },
   { name: "Intelligence", items: [{ slug: "analytics", label: "Analytics", available: false }] },
