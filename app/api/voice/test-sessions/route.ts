@@ -92,6 +92,7 @@ export async function DELETE(request: Request) {
   await db.update(calls).set({
     status: sql`case when ${awaitingCompletion} then 'ending' else ${failed ? "failed" : "cancelled"} end`,
     endedAt: sql`case when ${awaitingCompletion} then null else now() end`,
+    testExpiresAt: sql`case when ${awaitingCompletion} then least(${calls.testExpiresAt}, now() + interval '30 seconds') else ${calls.testExpiresAt} end`,
     outcome: sql`case when ${awaitingCompletion} then null else ${failed ? "Browser connection failed" : "Operator ended the test"} end`,
   }).where(and(where, notInArray(calls.status, [...terminalStatuses])));
   return new Response(null, { status: 204 });

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from "@/components/ui/spinner";
 import { BrowserTest } from "./browser-test";
 import type { AgentConfig, VoicePresets } from "./contract";
+import { paytmCampaignPrompt } from "./paytm-prompt";
 import { readPromptFile } from "./prompt-file";
 
 const presetFields = [
@@ -30,18 +31,19 @@ const presetLabels = new Map([
   ["default", "Default voice"],
 ]);
 
-export function AgentEditor({ id, initial, serviceReady, presets }: {
+export function AgentEditor({ id, initial, serviceState, presets }: {
   id?: string;
   initial?: Partial<AgentConfig>;
-  serviceReady: boolean;
+  serviceState: "unconfigured" | "unavailable" | "reachable";
   presets?: VoicePresets;
 }) {
   const router = useRouter();
+  const serviceReady = serviceState === "reachable";
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [prompt, setPrompt] = useState(initial?.systemPrompt ?? "");
+  const [prompt, setPrompt] = useState(initial?.systemPrompt ?? (id ? "" : paytmCampaignPrompt));
   const [promptFile, setPromptFile] = useState("");
   const [promptError, setPromptError] = useState("");
   const [readingPrompt, setReadingPrompt] = useState(false);
@@ -97,6 +99,14 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
     }
   }
 
+  function usePaytmPrompt() {
+    setPrompt(paytmCampaignPrompt);
+    setPromptFile("");
+    setPromptError("");
+    setCopyStatus("");
+    setDirty(true);
+  }
+
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(prompt);
@@ -140,7 +150,7 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
     <div className="grid gap-4">
       <Card>
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
-          <CardDescription>Configure the agent’s voice and upload its instructions.</CardDescription>
+          <CardDescription>Choose voice settings and review the prompt before saving.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={(event) => {
@@ -191,6 +201,10 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
               </FieldSet>
               <FieldSet className="gap-3">
                 <FieldLegend className="mb-0">System prompt</FieldLegend>
+                {prompt !== paytmCampaignPrompt && (
+                  <Button type="button" size="sm" variant="outline" className="justify-self-start"
+                    onClick={usePaytmPrompt} disabled={readingPrompt}>Use Paytm Money demo prompt</Button>
+                )}
                 <Field data-invalid={!!promptError}>
                   <FieldLabel htmlFor="prompt-file">Upload prompt file</FieldLabel>
                   <Input id="prompt-file" type="file" accept=".txt,.md,.markdown"
@@ -233,10 +247,15 @@ export function AgentEditor({ id, initial, serviceReady, presets }: {
       {id && (
         <Card>
           <CardHeader><CardTitle><h2>Browser voice test</h2></CardTitle>
-            <CardDescription>{!serviceReady ? "Configure the voice service to enable testing." : dirty
+            <CardDescription>{serviceState === "unconfigured" ? "Configure the voice service to enable testing." : serviceState === "unavailable"
+              ? "PAI could not reach the authenticated voice service. Check that it is running and refresh." : dirty
               ? "Save your changes before testing." : "Connect your microphone to test the saved draft."}</CardDescription>
           </CardHeader>
-          <CardContent><BrowserTest agentId={id} disabled={!serviceReady || pending || dirty || readingPrompt} /></CardContent>
+          <CardContent className="grid gap-3">
+            <BrowserTest agentId={id} disabled={!serviceReady || pending || dirty || readingPrompt} />
+            {serviceState === "unavailable" && <Button type="button" variant="link" className="justify-self-start px-0"
+              onClick={() => router.refresh()}>Refresh voice service status</Button>}
+          </CardContent>
         </Card>
       )}
     </div>

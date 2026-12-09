@@ -11,7 +11,7 @@ import { previewBatchSize, type CampaignCommand } from "./contract";
 
 type Panel = {
   id: string; version: number; status: string; startsAt: string | null; endsAt: string | null; manager: boolean;
-  progress: { total: number; checked: number; eligible: number }; hasRevision: boolean;
+  progress: { total: number; checked: number; eligible: number; optedOut: number; missingPhone: number; archived: number }; hasRevision: boolean;
 };
 
 // The editor uses a single explicitly labelled zone on every operator's device.
@@ -73,7 +73,16 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
       {progress.total > 0 && <div>
         <p className="font-medium">{progress.checked} of {progress.total} checked</p>
         <progress className="w-full accent-primary" value={progress.checked} max={progress.total} aria-label="Dry run progress" />
-        <p className="text-sm text-muted-foreground">{progress.eligible} passed · {progress.checked - progress.eligible} excluded · {progress.total - progress.checked} pending</p>
+        <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+          {[
+            ["Ready for dry run", progress.eligible], ["Do not call", progress.optedOut],
+            ["Missing or invalid phone", progress.missingPhone], ["Archived", progress.archived],
+            ["Other exclusions", progress.checked - progress.eligible - progress.optedOut - progress.missingPhone - progress.archived],
+            ["Pending", progress.total - progress.checked],
+          ].map(([label, value]) => <div key={label}>
+            <dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{value}</dd>
+          </div>)}
+        </dl>
       </div>}
       {editable && <div className="flex flex-wrap gap-2">
         {status === "draft" && control("start", "Start dry run")}

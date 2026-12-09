@@ -193,6 +193,8 @@ try {
   assert(independent.includes("Ready for dry run") && !independent.includes("Do not call"));
   assert.equal((await json(await change(owner, "advance", 7))).status, "preview_completed");
   assert.deepEqual(await state(), { total: 27, checked: 27 });
+  const report = await html(owner, "/campaigns/" + runId);
+  assert(report.includes("Missing or invalid phone") && report.includes("with exclusions first"));
   assert.equal((await db.query("select result from campaign_preview_leads where campaign_id=$1 and lead_id=$2", [runId, pending])).rows[0].result, "opted_out");
   assert.equal((await change(owner, "start", 8)).status, 409);
   assert.equal((await db.query("select count(*)::int as n from calls where organization_id=$1", [workspace.id])).rows[0].n, 0);

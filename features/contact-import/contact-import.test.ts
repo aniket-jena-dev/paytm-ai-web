@@ -110,3 +110,12 @@ test("voice imports require a name and phone and preserve selected extra columns
   assert.equal(normalizeRows(file, { ...voice, mode: "general" })[2].status, "ready");
   assert.equal(importOptions.safeParse({ ...voice, mapping: { email: 2 } }).success, false);
 });
+
+test("rejects credential and identity columns mapped to normal fields", async () => {
+  const file = await parseContactFile(new File([
+    "name,phone_number,UPI PIN,Aadhaar number,PAN No\nDemo,+12025550142,private,private,private",
+  ], "sensitive.csv"), 1);
+  const parsed = importOptions.parse({ sheet: 1, country: "US", mode: "voice", mapping: { name: 0, phone: 1 } });
+  assert.deepEqual(normalizeRows(file, parsed)[0].contact?.customFields, {});
+  assert.throws(() => normalizeRows(file, { ...parsed, mapping: { name: 2, phone: 1 } }), /Sensitive columns/);
+});

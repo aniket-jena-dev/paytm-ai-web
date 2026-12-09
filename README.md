@@ -37,6 +37,8 @@ Run `pnpm lint`, `pnpm exec tsc --noEmit`, and `pnpm build`. To exercise authent
 
 ## Pitch workflow
 
+Follow the [pitch rehearsal and production checklist](docs/pitch-readiness.md) for the synthetic demo and release gates.
+
 1. In **Settings**, manage the workspace and team. Owners and admins can issue 48-hour invitation links to share with the intended recipient. Members can import contacts and create campaign drafts. Viewers can browse workspace records.
 2. In **Leads → Import contacts**, upload a UTF-8 CSV or `.xlsx` workbook (2 MB, 1,000 rows), choose a worksheet and default country, and map the contact fields. Choose **Voice campaign audience** for mandatory name and phone, or **General lead list** for email-only records. Keep or exclude extra columns before saving them as lead profile fields. Review normalized phone numbers and email addresses, skipped duplicates, and held rows before confirming. Correct held rows in the source file and upload it again. PAI retains import receipts and lead provenance without storing the original workbook. Enrichment is deterministic and does not send contact data to an external AI provider.
 3. Publish a saved revision in **AI Agents**, then create a draft in **Campaigns** that uses that revision. The audience preview checks phone format and workspace Do Not Call status. Record requests to stop outbound calls in the lead profile. Do Not Call applies to the number across the workspace. From **Leads**, apply search, stage, source, product, import batch or voice eligibility filters, then choose **Create campaign from results** to reuse that audience.

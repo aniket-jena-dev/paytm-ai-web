@@ -4,6 +4,7 @@ import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, campaigns, conversions, leads } from "@/db/schema";
 import { getWorkspaceAccess } from "@/lib/authorization";
+import { simulatedCall } from "@/features/voice/call-records";
 import { leadSummary, sampleLead } from "@/features/leads/data";
 
 export async function getOverview(days: number) {
@@ -17,7 +18,7 @@ export async function getOverview(days: number) {
       realTotal: sql<number>`count(*) filter (where not (${sampleLead}))::integer`,
     }).from(leads).where(cohort).groupBy(leads.status),
     db.select(leadSummary).from(leads).where(cohort).orderBy(desc(leads.createdAt), desc(leads.id)).limit(6),
-    db.$count(calls, and(eq(calls.organizationId, organizationId), eq(calls.kind, "production"), eq(calls.status, "completed"), gte(calls.endedAt, since))),
+    db.$count(calls, and(eq(calls.organizationId, organizationId), eq(calls.kind, "production"), eq(calls.status, "completed"), gte(calls.endedAt, since), sql`not (${simulatedCall})`)),
     db.$count(campaigns, and(eq(campaigns.organizationId, organizationId), eq(campaigns.status, "active"))),
     db.select({
       kind: conversions.verificationStatus,

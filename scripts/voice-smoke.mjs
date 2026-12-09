@@ -14,6 +14,13 @@ assert(token?.length >= 32 && secret?.length >= 32 && token !== secret);
 const provisioned = new Map();
 const service = createServer(async (req, res) => {
   if (req.headers.authorization !== "Bearer " + token) { res.writeHead(401).end(); return; }
+  if (req.method === "GET" && req.url === "/v1/test-presets") {
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+      version: 1, languages: ["en-IN", "hi-IN"], stt: { provider: "deepgram", model: "test-model" },
+      llm: { provider: "gemini", model: "test-model" }, tts: { provider: "cartesia", voice: "default" },
+    }));
+    return;
+  }
   if (req.method === "POST" && req.url === "/v1/test-sessions") {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -94,7 +101,9 @@ try {
   const org = await workspace(owner, "voice-");
   await workspace(other, "other-voice-");
   assert.equal((await owner(agentPath, { operation: "create", config }, "POST", "https://elsewhere.example")).status, 403);
-  const { id } = await json(await owner(agentPath, { operation: "create", config }));
+  const agentPage = await (await owner("/agents/new", undefined, "GET")).text();
+  assert(agentPage.includes("Paytm Money demat onboarding rehearsal"), "New agent editor should prefill the Paytm demo prompt");
+  const { id } = await json(await owner(agentPath, { operation: "create", config: { ...config, firstMessage: "Legacy greeting" } }));
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, language: "invalid_code" } })).status, 400);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, tts: { ...config.tts, apiKey: "credential" } } })).status, 400);
   assert.equal((await other(testPath, { agentId: id })).status, 404);
@@ -114,6 +123,9 @@ try {
   assert.equal((await sendEvent(provision.eventUrl, connected)).status, 200);
   assert.equal((await owner(testPath, { callId: call.callId, reason: "ended" }, "DELETE")).status, 204);
   assert.equal((await db.query("select status from calls where id = $1", [call.callId])).rows[0].status, "ending");
+  await db.query("update calls set test_expires_at = now() - interval '1 second' where id = $1", [call.callId]);
+  const unconfirmed = await (await owner("/calls", undefined, "GET")).text();
+  assert(unconfirmed.includes("Result unavailable"), "Calls must explain missing completion callbacks");
   const done = { ...eventFor(call.callId, "completed"), durationSeconds: 12 };
   assert.equal((await sendEvent(provision.eventUrl, done)).status, 200);
   assert.equal((await sendEvent(provision.eventUrl, done)).status, 200);
@@ -128,10 +140,12 @@ try {
   });
   const receipts = await db.query("select id from webhook_events where external_event_id = $1", [done.id]);
   assert.equal(receipts.rowCount, 1);
+  await db.query(`insert into calls (organization_id, direction, status, ended_at, extracted_data)
+    values ($1, 'outbound', 'completed', now(), '{"simulated": true}'::jsonb)`, [org.id]);
   const list = await (await owner("/calls", undefined, "GET")).text();
-  assert(list.includes("Browser test") && list.includes("completed"));
+  assert(list.includes("Browser test") && list.includes("completed") && list.includes("Sample call"));
   const overview = await (await owner("/overview", undefined, "GET")).text();
-  assert(/Completed calls<\/dt><dd><span class="sr-only">0<\/span>/.test(overview), "Browser tests must not increment the completed calls metric");
+  assert(/Completed calls<\/dt><dd><span class="sr-only">0<\/span>/.test(overview), "Browser tests and sample calls must not increment the completed calls metric");
 
   assert(!(await (await other("/calls", undefined, "GET")).text()).includes("Voice smoke"));
   const { rows: [operator] } = await db.query("select id from \"user\" where email = $1", ["other-voice-" + suffix + "@example.test"]);

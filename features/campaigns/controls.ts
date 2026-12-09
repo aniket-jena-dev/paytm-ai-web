@@ -15,6 +15,9 @@ export async function dryRunProgress(organizationId: string, campaignId: string)
   const [progress] = await db.select({
     total: count(), checked: count(recipients.result),
     eligible: sql<number>`count(*) filter (where ${recipients.result} = 'eligible')::int`,
+    optedOut: sql<number>`count(*) filter (where ${recipients.result} = 'opted_out')::int`,
+    missingPhone: sql<number>`count(*) filter (where ${recipients.result} = 'missing_phone')::int`,
+    archived: sql<number>`count(*) filter (where ${recipients.result} = 'archived')::int`,
   }).from(recipients).where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaignId)));
   return progress;
 }
@@ -84,5 +87,5 @@ export function listDryRunResults(organizationId: string, campaignId: string) {
     archived: leads.deletedAt, result: recipients.result,
   }).from(recipients).innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
     .where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaignId)))
-    .orderBy(asc(leads.firstName), asc(leads.id)).limit(50);
+    .orderBy(sql`case when ${recipients.result} is null then 2 when ${recipients.result} = 'eligible' then 1 else 0 end`, asc(leads.firstName), asc(leads.id)).limit(50);
 }

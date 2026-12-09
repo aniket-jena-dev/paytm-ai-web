@@ -122,7 +122,7 @@ async function NewCampaign({ filters }: { filters?: AudienceFilters }) {
 async function SavedAudience({ organizationId, id }: { organizationId: string; id: string }) {
   const rows = await listDryRunResults(organizationId, id);
   return <Card><CardHeader><CardTitle><h2>Saved audience</h2></CardTitle>
-    <CardDescription>Up to 50 contacts. Results record eligibility at the time of each check.</CardDescription></CardHeader>
+    <CardDescription>Up to 50 contacts, with exclusions first. Each result reflects eligibility at the time of its check.</CardDescription></CardHeader>
     <CardContent><Table aria-label="Saved audience"><TableHeader><TableRow><TableHead>Lead</TableHead><TableHead>Dry run result</TableHead></TableRow></TableHeader>
       <TableBody>{rows.map((row) => <TableRow key={row.id}><TableHead scope="row">
         {row.archived ? row.name : <Link className="lead-link" href={"/leads/" + row.id}>{row.name}</Link>}</TableHead>

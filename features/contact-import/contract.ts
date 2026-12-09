@@ -105,13 +105,17 @@ export function suggestMapping(headers: string[]): ColumnMapping {
 
 export class ImportError extends Error {}
 
+export function isSensitiveColumn(header: string) {
+  const normalized = header.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return /password|passcode|credential|pin(number|code)?$|onetime(password|code)|otp|card(number|no|details)|cvv|cvc|apikey|accesstoken|aadhaar|aadhar|^(pan|pannumber|panno)$|bankaccountnumber/.test(normalized);
+}
+
 export function extraColumns(headers: string[], mapping: ColumnMapping) {
   const mapped = new Set(Object.values(mapping));
   const used = new Set<string>();
   return headers.flatMap((header, index) => {
     if (mapped.has(index)) return [];
-    const normalized = header.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const privateField = /password|passcode|credential|pin(number|code)?$|onetime(password|code)|otp|card(number|no|details)|cvv|cvc|apikey|accesstoken/.test(normalized);
+    const privateField = isSensitiveColumn(header);
     const raw = header.trim() || "Column " + (index + 1);
     const base = Object.hasOwn(Object.prototype, raw) ? "Column " + (index + 1) + " · " + raw : raw;
     let label = base;

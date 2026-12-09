@@ -1,0 +1,5 @@
+name,phone_number,email,product_interest,preferred_language,city
+Riya Demo,+12025550142,riya@example.test,Demat,en-IN,Pune
+Kabir Demo,+12025550143,kabir@example.test,Demat,hi-IN,Delhi
+Riya Demo duplicate,+1 202 555 0142,riya@example.test,Demat,en-IN,Pune
+Invalid Phone Demo,invalid,review@example.test,Demat,en-IN,Mumbai

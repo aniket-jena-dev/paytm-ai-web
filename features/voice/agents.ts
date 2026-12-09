@@ -17,7 +17,7 @@ export function savedConfig(agent: Agent) {
 
 function draftFields(config: AgentConfig) {
   return {
-    name: config.name, systemPrompt: config.systemPrompt, firstMessage: config.firstMessage,
+    name: config.name, systemPrompt: config.systemPrompt, firstMessage: config.firstMessage ?? null,
     supportedLanguages: [config.language], sttConfiguration: config.stt, llmConfiguration: config.llm,
     ttsConfiguration: config.tts, updatedAt: new Date(),
   };
@@ -55,8 +55,9 @@ export function publishDraft(organizationId: string, id: string) {
     const [latest] = await tx.select().from(agentRevisions).where(and(
       eq(agentRevisions.organizationId, organizationId), eq(agentRevisions.agentId, id),
     )).orderBy(desc(agentRevisions.version)).limit(1);
-    const same = latest && JSON.stringify(agentConfig.parse(latest.configuration)) === JSON.stringify(config.data);
-    const version = same ? latest.version : (latest?.version ?? 0) + 1;
+    const previous = latest && agentConfig.safeParse(latest.configuration);
+    const same = previous?.success && JSON.stringify(previous.data) === JSON.stringify(config.data);
+    const version = same && latest ? latest.version : (latest?.version ?? 0) + 1;
     if (!same) await tx.insert(agentRevisions).values({
       organizationId, agentId: id, version, configuration: config.data,
     });

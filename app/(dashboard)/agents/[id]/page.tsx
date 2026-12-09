@@ -35,7 +35,7 @@ async function Editor({ params }: Props) {
       </header>
       <AgentEditor key={id} id={agent?.id} initial={config?.success ? config.data : agent && {
         name: agent.name, systemPrompt: agent.systemPrompt ?? "",
-      }} serviceReady={!!service} presets={presets ?? undefined} />
+      }} serviceState={!service ? "unconfigured" : presets ? "reachable" : "unavailable"} presets={presets ?? undefined} />
       {versions.length > 0 && (
         <Card>
           <CardHeader><CardTitle><h2>Published history</h2></CardTitle></CardHeader>

@@ -1,7 +1,7 @@
 import { getCountries, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import { z } from "zod";
 import {
-  extraColumns, ImportError, type Contact, type ContactFile, type ImportOptions, type ImportSummary, type ReviewedRow,
+  extraColumns, isSensitiveColumn, ImportError, type Contact, type ContactFile, type ImportOptions, type ImportSummary, type ReviewedRow,
 } from "./contract";
 
 export type ExistingContact = { id: string; phone: string | null; email: string | null; deletedAt: Date | null };
@@ -34,6 +34,9 @@ export function normalizeRows(file: ContactFile, options: ImportOptions): Review
     throw new ImportError("Choose an available column for each mapped field.");
   }
 
+  if (indexes.some((index) => isSensitiveColumn(file.headers[index]))) {
+    throw new ImportError("Sensitive columns cannot be mapped. Remove them from the file before importing.");
+  }
   const mapping = options.mapping;
   const extras = extraColumns(file.headers, mapping).filter((column) => !column.privateField && !options.ignored.includes(column.index));
   return file.rows.map(({ number, cells }) => {

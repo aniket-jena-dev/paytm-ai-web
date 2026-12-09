@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  contactFields, extraColumns, importOptions, MAX_FILE_BYTES, suggestMapping, type ColumnMapping,
+  contactFields, extraColumns, isSensitiveColumn, importOptions, MAX_FILE_BYTES, suggestMapping, type ColumnMapping,
   type ContactField, type ContactPreview, type ImportReceipt, type ReviewStatus,
 } from "./contract";
 
@@ -199,7 +199,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
                   <SelectContent><SelectGroup><SelectItem value="voice">Voice campaign audience</SelectItem>
                     <SelectItem value="general">General lead list</SelectItem></SelectGroup></SelectContent>
                 </Select>
-                <FieldDescription>{mode === "voice" ? "Each contact needs a name and phone number." : "Provide a phone number or email address."} <a className="lead-link" href="/contact-template.csv" download>Download CSV template</a></FieldDescription>
+                <FieldDescription>{mode === "voice" ? "Each contact needs a name and phone number." : "Provide a phone number or email address."} <a className="lead-link" href="/contact-template.csv" download>Download CSV template</a> <span aria-hidden="true"> · </span><a className="lead-link" href="/paytm-demat-rehearsal.csv" download>Download Paytm demo contacts</a></FieldDescription>
               </Field>
               <Field>
                 <FieldLabel htmlFor="contacts-file">Contact file</FieldLabel>
@@ -246,7 +246,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
                       <SelectContent><SelectGroup>
                         <SelectItem value="skip">Skip field</SelectItem>
                         {inspection.headers.map((header, index) => (
-                          <SelectItem key={index} value={String(index)}>{header} (column {index + 1})</SelectItem>
+                          <SelectItem key={index} value={String(index)} disabled={isSensitiveColumn(header)}>{header} (column {index + 1})</SelectItem>
                         ))}
                       </SelectGroup></SelectContent>
                     </Select>

@@ -43,29 +43,22 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main navigation">
-          {navigation.map(({ name, items }) => (
+          {navigation.map(({ name, items }) => ({ name, items: items.filter(({ available }) => available) }))
+            .filter(({ items }) => items.length > 0).map(({ name, items }) => (
             <SidebarGroup key={name}>
               <SidebarGroupLabel>{name}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {items.map(({ label, slug, available }) => {
+                  {items.map(({ label, slug }) => {
                     const Icon = icons[slug];
                     return (
                       <SidebarMenuItem key={slug}>
-                        {available ? (
-                          <SidebarMenuButton asChild isActive={section === slug} tooltip={label}>
-                            <Link href={"/" + slug} onNavigate={() => closeMobile(slug)} aria-label={label}
-                              aria-current={section === slug ? "page" : undefined}>
-                              <Icon /><span>{label}</span>
-                            </Link>
-                          </SidebarMenuButton>
-                        ) : (
-                          <SidebarMenuButton asChild tooltip={label + " · Coming soon"}>
-                            <span aria-disabled="true">
-                              <Icon /><span>{label}<span className="sr-only">, coming soon</span></span>
-                            </span>
-                          </SidebarMenuButton>
-                        )}
+                        <SidebarMenuButton asChild isActive={section === slug} tooltip={label}>
+                          <Link href={"/" + slug} onNavigate={() => closeMobile(slug)} aria-label={label}
+                            aria-current={section === slug ? "page" : undefined}>
+                            <Icon /><span>{label}</span>
+                          </Link>
+                        </SidebarMenuButton>
                       </SidebarMenuItem>
                     );
                   })}
