@@ -9,7 +9,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { BrowserTest } from "./browser-test";
-import type { AgentConfig } from "./contract";
+import type { AgentConfig, VoicePresets } from "./contract";
 
 const controls = [
   ["name", "Name", 100], ["firstMessage", "First message", 1000], ["language", "Language code", 27],
@@ -17,10 +17,11 @@ const controls = [
   ["ttsProvider", "TTS provider", 100], ["voice", "TTS voice", 100],
 ] as const;
 
-export function AgentEditor({ id, initial, serviceReady }: {
+export function AgentEditor({ id, initial, serviceReady, presets }: {
   id?: string;
   initial?: Partial<AgentConfig>;
   serviceReady: boolean;
+  presets?: VoicePresets;
 }) {
   const router = useRouter();
   const [dirty, setDirty] = useState(false);
@@ -28,10 +29,20 @@ export function AgentEditor({ id, initial, serviceReady }: {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const defaults = {
-    name: initial?.name, firstMessage: initial?.firstMessage, language: initial?.language ?? "en-IN",
-    deepgramModel: initial?.stt?.model, geminiModel: initial?.llm?.model,
-    ttsProvider: initial?.tts?.provider, voice: initial?.tts?.voice,
+    name: initial?.name, firstMessage: initial?.firstMessage, language: initial?.language ?? presets?.languages[0] ?? "en-IN",
+    deepgramModel: initial?.stt?.model ?? presets?.stt.model,
+    geminiModel: initial?.llm?.model ?? presets?.llm.model,
+    ttsProvider: initial?.tts?.provider ?? presets?.tts.provider,
+    voice: initial?.tts?.voice ?? presets?.tts.voice,
   };
+
+  const suggestions: Partial<Record<(typeof controls)[number][0], string[]>> = presets && {
+    language: presets.languages,
+    deepgramModel: [presets.stt.model],
+    geminiModel: [presets.llm.model],
+    ttsProvider: [presets.tts.provider],
+    voice: [presets.tts.voice],
+  } || {};
 
   async function send(command: object) {
     setPending(true);
@@ -77,7 +88,7 @@ export function AgentEditor({ id, initial, serviceReady }: {
     <div className="grid gap-4">
       <Card>
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
-          <CardDescription>Use model and voice presets supported by your voice service.</CardDescription>
+          <CardDescription>{presets ? "Choose a preset from your voice service. The default voice uses the service’s configured Cartesia voice." : "Use model and voice presets supported by your voice service."}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={() => setDirty(true)}>
@@ -86,7 +97,13 @@ export function AgentEditor({ id, initial, serviceReady }: {
                 {controls.map(([name, label, maxLength]) => (
                   <Field key={name}>
                     <FieldLabel htmlFor={name}>{label}</FieldLabel>
-                    <Input id={name} name={name} maxLength={maxLength} defaultValue={defaults[name]} required />
+                    <Input id={name} name={name} maxLength={maxLength} defaultValue={defaults[name]}
+                      list={suggestions[name] ? `voice-preset-${name}` : undefined} required />
+                    {suggestions[name] && (
+                      <datalist id={`voice-preset-${name}`}>
+                        {suggestions[name].map((preset) => <option key={preset} value={preset} />)}
+                      </datalist>
+                    )}
                   </Field>
                 ))}
               </FieldGroup>

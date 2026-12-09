@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AgentEditor } from "@/features/voice/agent-editor";
 import { findAgent, savedConfig, versionsFor } from "@/features/voice/agents";
-import { voiceAdmin, voiceService } from "@/features/voice/server";
+import { getVoicePresets, voiceAdmin, voiceService } from "@/features/voice/server";
 import Loading from "../../loading";
 
 type Props = { params: Promise<{ id: string }> };
@@ -19,7 +19,11 @@ async function Editor({ params }: Props) {
   const agent = id === "new" ? undefined : await findAgent(workspace.id, id);
   if (id !== "new" && !agent) notFound();
   const config = agent && savedConfig(agent);
-  const versions = agent ? await versionsFor(workspace.id, agent.id) : [];
+  const service = voiceService();
+  const [versions, presets] = await Promise.all([
+    agent ? versionsFor(workspace.id, agent.id) : [],
+    service && getVoicePresets(service),
+  ]);
 
   return (
     <div className="grid gap-4">
@@ -31,7 +35,7 @@ async function Editor({ params }: Props) {
       </header>
       <AgentEditor key={id} id={agent?.id} initial={config?.success ? config.data : agent && {
         name: agent.name, systemPrompt: agent.systemPrompt ?? "", firstMessage: agent.firstMessage ?? "",
-      }} serviceReady={!!voiceService()} />
+      }} serviceReady={!!service} presets={presets ?? undefined} />
       {versions.length > 0 && (
         <Card>
           <CardHeader><CardTitle><h2>Published history</h2></CardTitle></CardHeader>

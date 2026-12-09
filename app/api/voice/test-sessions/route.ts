@@ -30,6 +30,11 @@ export async function POST(request: Request) {
       headers: { authorization: "Bearer " + service.token, "content-type": "application/json" },
       body: JSON.stringify({ version: 1, callId: call.id, agent: config.data, eventUrl: service.eventUrl }),
     });
+    if (response.status === 422) {
+      const message = "The voice service rejected the saved configuration. Check the language, models, and voice presets.";
+      await failProvisioning(call.id, "Voice service rejected the agent configuration");
+      return problem(message, 409);
+    }
     if (!response.ok) throw new Error("Provisioning rejected");
     const body = await readBody(response, 32 * 1024);
     const connection = voiceConnection.parse(body && JSON.parse(body.toString("utf8")));
@@ -40,10 +45,14 @@ export async function POST(request: Request) {
     }
     return Response.json({ callId: call.id, ...connection }, { headers: { "cache-control": "no-store" } });
   } catch {
-    await db.update(calls).set({ status: "failed", endedAt: new Date(), outcome: "Voice session could not be started" })
-      .where(and(eq(calls.id, call.id), eq(calls.status, "connecting")));
+    await failProvisioning(call.id, "Voice session could not be started");
     return problem("The voice service did not start the test. Try again.", 502);
   }
+}
+
+function failProvisioning(callId: string, outcome: string) {
+  return db.update(calls).set({ status: "failed", endedAt: new Date(), outcome })
+    .where(and(eq(calls.id, callId), eq(calls.status, "connecting")));
 }
 
 export async function DELETE(request: Request) {

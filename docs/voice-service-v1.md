@@ -6,6 +6,10 @@ PAI owns workspace authorization, agent drafts and published revisions, and test
 
 Set `VOICE_SERVICE_URL` to the trusted service origin, `VOICE_SERVICE_TOKEN` to a server-to-server bearer secret, and `VOICE_WEBHOOK_SECRET` to a separate HMAC secret. Use HTTPS outside loopback. Configure `BETTER_AUTH_URL` as the public PAI origin. Do not place the voice secrets in browser configuration.
 
+## Presets
+
+PAI can fetch `GET /v1/test-presets` with the server bearer token. A supporting service returns JSON `{ version: 1, languages, stt: { provider, model }, llm: { provider, model }, tts: { provider, voice } }`. Use the returned language codes and provider presets when editing a draft. The Cartesia `default` voice preset uses the service's configured voice. Older services can omit this endpoint.
+
 ## Provision and connect
 
 1. PAI creates a test call with a UUID, workspace ownership and a frozen saved draft. PAI sends `POST /v1/test-sessions` to the service with the server bearer token and JSON `{ version: 1, callId, agent, eventUrl }`. The agent object contains `name`, `systemPrompt`, `firstMessage`, `language`, `stt: { provider, model }`, `llm: { provider, model }`, and `tts: { provider, voice }`. Identifiers are service-owned presets. Accept only a configured PAI callback origin. Provision idempotently by callId.

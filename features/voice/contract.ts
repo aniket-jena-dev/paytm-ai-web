@@ -12,6 +12,15 @@ export const agentConfig = z.strictObject({
 });
 export type AgentConfig = z.infer<typeof agentConfig>;
 
+export const voicePresets = z.strictObject({
+  version: z.literal(1),
+  languages: z.array(agentConfig.shape.language).min(1).max(20),
+  stt: agentConfig.shape.stt,
+  llm: agentConfig.shape.llm,
+  tts: agentConfig.shape.tts,
+});
+export type VoicePresets = z.infer<typeof voicePresets>;
+
 export const voiceConnection = z.strictObject({
   version: z.literal(1),
   token: z.string().min(16).max(4096),

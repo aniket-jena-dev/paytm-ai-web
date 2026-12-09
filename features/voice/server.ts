@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getWorkspaceAccess } from "@/lib/authorization";
+import { voicePresets } from "./contract";
 
 export async function voiceAdmin() {
   const access = await getWorkspaceAccess();
@@ -23,6 +24,19 @@ export function voiceService() {
     if (url.protocol !== "https:" && !(loopback && url.protocol === "http:")) return null;
     return { url, token, eventUrl: new URL("/api/voice/events", callbackBase).href };
   } catch { return null; }
+}
+
+export async function getVoicePresets(service: NonNullable<ReturnType<typeof voiceService>>) {
+  try {
+    const response = await fetch(new URL("/v1/test-presets", service.url), {
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(1_500),
+      headers: { authorization: "Bearer " + service.token },
+    });
+    if (!response.ok) return undefined;
+    const body = await readBody(response, 8 * 1024);
+    const parsed = voicePresets.safeParse(body && JSON.parse(body.toString("utf8")));
+    return parsed.success ? parsed.data : undefined;
+  } catch { return undefined; }
 }
 
 export async function readBody(request: Pick<Request, "body">, limit: number) {
