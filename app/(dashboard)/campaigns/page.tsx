@@ -7,11 +7,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { listCampaigns } from "@/features/campaigns/data";
-import { formatCampaignStatus, formatProduct } from "@/features/campaigns/labels";
+import { formatCampaignStatus, formatWindow, formatProduct } from "@/features/campaigns/labels";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import Loading from "../loading";
 
-const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 async function CampaignsContent() {
   const [workspace, manager] = await Promise.all([
@@ -48,7 +47,7 @@ async function CampaignsContent() {
                 <TableHead scope="col">Campaign</TableHead>
                 <TableHead scope="col">Status</TableHead>
                 <TableHead scope="col" className="hidden sm:table-cell">Product</TableHead>
-                <TableHead scope="col" className="hidden md:table-cell">Created</TableHead>
+                <TableHead scope="col" className="hidden md:table-cell">Time window</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -63,7 +62,7 @@ async function CampaignsContent() {
                   <TableCell><Badge variant="secondary">{formatCampaignStatus(campaign.status)}</Badge></TableCell>
                   <TableCell className="hidden whitespace-normal sm:table-cell">{formatProduct(campaign.product)}</TableCell>
                   <TableCell className="hidden md:table-cell">
-                    <time dateTime={campaign.createdAt.toISOString()}>{dateFormat.format(campaign.createdAt)}</time>
+                    {formatWindow(campaign.startsAt, campaign.endsAt)}
                   </TableCell>
                 </TableRow>
               ))}

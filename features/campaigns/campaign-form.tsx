@@ -12,9 +12,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Spinner } from "@/components/ui/spinner";
 import { products } from "@/features/campaigns/labels";
 
+import type { AudienceFilters } from "@/features/leads/filters";
+import { describeAudience } from "./labels";
+
 type PublishedAgent = { id: string; name: string; version: number };
 
-export function CampaignForm({ agents }: { agents: PublishedAgent[] }) {
+export function CampaignForm({ agents, filters }: { agents: PublishedAgent[]; filters?: AudienceFilters }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -41,8 +44,9 @@ export function CampaignForm({ agents }: { agents: PublishedAgent[] }) {
         body: JSON.stringify({
           name,
           description: value("description") || null,
-          product: value("product") === "any" ? null : value("product"),
-          restrictToImports: value("audience") === "imports",
+          product: filters || value("product") === "any" ? null : value("product"),
+          restrictToImports: !filters && value("audience") === "imports",
+          audienceFilters: filters,
           agentRevisionId,
         }),
       });
@@ -88,7 +92,7 @@ export function CampaignForm({ agents }: { agents: PublishedAgent[] }) {
                   </SelectContent>
                 </Select>
               </Field>
-              <FieldGroup className="grid gap-5 sm:grid-cols-2">
+              {filters ? <Alert><AlertDescription>Audience from Leads · {describeAudience(filters)}</AlertDescription></Alert> : <FieldGroup className="grid gap-5 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="campaign-product">Product</FieldLabel>
                   <Select name="product" defaultValue="any" disabled={pending}>
@@ -116,7 +120,7 @@ export function CampaignForm({ agents }: { agents: PublishedAgent[] }) {
                   </Select>
                   <FieldDescription id="campaign-audience-help">Voice consent is checked in the preview.</FieldDescription>
                 </Field>
-              </FieldGroup>
+              </FieldGroup>}
             </FieldGroup>
             {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
             <div className="flex flex-wrap items-center gap-2">

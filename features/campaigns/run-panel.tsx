@@ -1,0 +1,87 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type FormEvent } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { previewBatchSize, type CampaignCommand } from "./contract";
+
+type Panel = {
+  id: string; version: number; status: string; startsAt: string | null; endsAt: string | null; manager: boolean;
+  progress: { total: number; checked: number; eligible: number }; hasRevision: boolean;
+};
+
+// The editor uses a single explicitly labelled zone on every operator's device.
+const indiaLocal = (iso: string | null) => iso ? new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16) : "";
+function instant(form: FormData, name: string) {
+  const local = form.get(name);
+  return local ? new Date(String(local) + ":00+05:30").toISOString() : null;
+}
+type Action = Exclude<CampaignCommand["action"], "schedule">;
+
+export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRevision, progress }: Panel) {
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [refreshing, refresh] = useTransition();
+  const [error, setError] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [notice, setNotice] = useState("");
+  const editable = manager && ["draft", "preview_running", "preview_paused"].includes(status);
+  const busy = sending || refreshing;
+
+  async function submit(command: CampaignCommand) {
+    if (busy) return;
+    setSending(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/campaigns", { method: "PATCH", headers: { "content-type": "application/json" },
+        body: JSON.stringify(command) });
+      if (!response.ok) {
+        const data = await response.json();
+        setError(data.error ?? "Could not update the campaign.");
+      } else {
+        if (command.action === "schedule") setDirty(false);
+        setNotice(command.action === "schedule" ? "Time window saved." : "Dry run updated.");
+      }
+      refresh(() => router.refresh());
+    } catch { setError("Connection interrupted. Refresh to check the saved progress."); }
+    finally { setSending(false); }
+  }
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void submit({ action: "schedule", id, version, startsAt: instant(form, "start"), endsAt: instant(form, "end") });
+  }
+  function control(action: Action, label: string) {
+    return <Button type="button" disabled={busy || dirty || (action === "start" && !hasRevision)}
+      variant={action === "pause" ? "outline" : "default"} onClick={() => void submit({ id, version, action })}>{label}</Button>;
+  }
+  return <Card><CardHeader><CardTitle><h2>Campaign dry run</h2></CardTitle>
+    <CardDescription>Starting saves the audience. Each batch checks current voice eligibility. No calls are placed.</CardDescription></CardHeader>
+    <CardContent className="grid gap-4">
+      {editable && <form key={String(startsAt) + String(endsAt)} onSubmit={save} onChange={() => setDirty(true)} className="grid gap-3">
+        <FieldGroup className="grid gap-3 sm:grid-cols-2">
+          <Field><FieldLabel htmlFor="window-start">Start time (IST)</FieldLabel>
+            <Input id="window-start" name="start" type="datetime-local" defaultValue={indiaLocal(startsAt)} /></Field>
+          <Field><FieldLabel htmlFor="window-end">End time (IST)</FieldLabel>
+            <Input id="window-end" name="end" type="datetime-local" defaultValue={indiaLocal(endsAt)} /></Field>
+        </FieldGroup><Button type="submit" disabled={busy || !dirty} variant="outline" className="justify-self-start">Save time window</Button>
+      </form>}
+      {dirty && <p className="text-sm text-muted-foreground">Save the time window to use the dry run controls.</p>}
+      {progress.total > 0 && <div>
+        <p className="font-medium">{progress.checked} of {progress.total} checked</p>
+        <progress className="w-full accent-primary" value={progress.checked} max={progress.total} aria-label="Dry run progress" />
+        <p className="text-sm text-muted-foreground">{progress.eligible} eligible · {progress.checked - progress.eligible} excluded · {progress.total - progress.checked} pending</p>
+      </div>}
+      {editable && <div className="flex flex-wrap gap-2">
+        {status === "draft" && control("start", "Start dry run")}
+        {status === "draft" && !hasRevision && <p>Choose a published agent in a new draft to start a dry run.</p>}
+        {status === "preview_running" && <>{control("advance", "Check next " + Math.min(previewBatchSize, progress.total - progress.checked))}{control("pause", "Pause dry run")}</>}
+        {status === "preview_paused" && control("resume", "Resume dry run")}
+      </div>}
+      {error && <Alert variant="destructive"><AlertDescription role="alert">{error}</AlertDescription></Alert>}
+      {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+    </CardContent></Card>;
+}

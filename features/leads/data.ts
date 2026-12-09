@@ -1,9 +1,12 @@
 import "server-only";
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { leads } from "@/db/schema";
+import { campaignPreviewLeads, campaigns, contactImports, leads } from "@/db/schema";
 import { getWorkspaceAccess } from "@/lib/authorization";
+
+import { leadScope, voiceEligibility } from "./audience";
+import type { AudienceFilters } from "./filters";
 
 export const sampleLead = sql<boolean>`coalesce(${leads.metadata}->>'simulated', '') = 'true'`;
 
@@ -26,16 +29,32 @@ export type LeadSummary = Pick<typeof leads.$inferSelect, "id" | "firstName" | "
 
 const pageSize = 20;
 
-export async function getLeadPage(requestedPage: number) {
+export async function getLeadPage(requestedPage: number, filters: AudienceFilters, sort: string) {
   const access = await getWorkspaceAccess();
   if (!access?.active) return null;
-  const where = and(eq(leads.organizationId, access.active.id), isNull(leads.deletedAt));
-  const total = await db.$count(leads, where);
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const organizationId = access.active.id;
+  const scope = leadScope(organizationId, {});
+  const where = leadScope(organizationId, filters);
+  const eligible = voiceEligibility(organizationId);
+  const values = async (column: typeof leads.status | typeof leads.productInterest | typeof leads.acquisitionSource) =>
+    (await db.selectDistinct({ value: column }).from(leads).where(scope).orderBy(asc(column)))
+      .flatMap(({ value }) => value ? [value] : []);
+  const [stages, products, sources, batches, attributed, [counts]] = await Promise.all([
+    values(leads.status), values(leads.productInterest), values(leads.acquisitionSource),
+    db.select({ id: contactImports.id, name: contactImports.filename, createdAt: contactImports.createdAt })
+      .from(contactImports).where(eq(contactImports.organizationId, organizationId)).orderBy(desc(contactImports.createdAt)).limit(100),
+    db.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
+      .where(eq(campaigns.organizationId, organizationId)).orderBy(asc(campaigns.name)),
+    db.select({ total: count(), ready: sql<number>`count(*) filter (where ${eligible} = 'eligible')::int`,
+      imported: sql<number>`count(*) filter (where ${leads.acquisitionSource} = 'file_import')::int` }).from(leads).where(where),
+  ]);
+  const pageCount = Math.max(1, Math.ceil(counts.total / pageSize));
   const page = Math.min(requestedPage, pageCount);
-  const records = await db.select(leadSummary).from(leads).where(where)
-    .orderBy(desc(leads.createdAt), desc(leads.id)).limit(pageSize).offset((page - 1) * pageSize);
-  return { pageCount, page, records };
+  const order = sort === "oldest" ? asc(leads.createdAt) : sort === "score" ? sql`${leads.score} desc nulls last` : desc(leads.createdAt);
+  const records = await db.select({ ...leadSummary, phone: leads.phone, email: leads.email,
+    score: leads.score, voice: eligible,
+  }).from(leads).where(where).orderBy(order, desc(leads.id)).limit(pageSize).offset((page - 1) * pageSize);
+  return { pageCount, page, records, counts, stages, products, sources, batches, attributed };
 }
 
 export async function getLead(id: string) {
@@ -43,6 +62,13 @@ export async function getLead(id: string) {
   if (!access?.active || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
   const [lead] = await db.select({
     ...leadSummary, email: leads.email, phone: leads.phone, preferredLanguage: leads.preferredLanguage,
-  }).from(leads).where(and(eq(leads.organizationId, access.active.id), eq(leads.id, id), isNull(leads.deletedAt)));
-  return lead ?? null;
+    score: leads.score, metadata: leads.metadata, campaignId: campaigns.id, campaignName: campaigns.name, voice: voiceEligibility(access.active.id),
+  }).from(leads).leftJoin(campaigns, and(eq(campaigns.organizationId, access.active.id), eq(campaigns.id, leads.campaignId)))
+    .where(and(eq(leads.organizationId, access.active.id), eq(leads.id, id), isNull(leads.deletedAt)));
+  if (!lead) return null;
+  const runs = await db.select({ id: campaigns.id, name: campaigns.name, result: campaignPreviewLeads.result })
+    .from(campaignPreviewLeads).innerJoin(campaigns, and(eq(campaigns.organizationId, access.active.id),
+      eq(campaigns.id, campaignPreviewLeads.campaignId))).where(and(eq(campaignPreviewLeads.organizationId, access.active.id),
+      eq(campaignPreviewLeads.leadId, id))).orderBy(desc(campaigns.createdAt));
+  return { ...lead, runs };
 }

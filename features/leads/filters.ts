@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+const filterFields = z.strictObject({
+  q: z.string().trim().min(1).max(160).optional(),
+  stage: z.string().trim().min(1).max(120).optional(),
+  product: z.string().trim().min(1).max(120).optional(),
+  source: z.string().trim().min(1).max(120).optional(),
+  voice: z.enum(["eligible", "no_voice_consent", "missing_phone", "opted_out"]).optional(),
+  batch: z.uuid().optional(),
+  campaign: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+});
+export const audienceFilters = filterFields.refine((value) => !value.from || !value.to || value.from <= value.to,
+  "The start date must be on or before the end date.");
+export type AudienceFilters = z.infer<typeof audienceFilters>;
+export type QueryParams = Record<string, string | string[] | undefined>;
+
+export const voiceLabels = {
+  eligible: "Eligible for voice",
+  missing_phone: "No valid phone number",
+  no_voice_consent: "No current voice consent",
+  opted_out: "Opted out",
+};
+
+export function readAudienceFilters(params: QueryParams): AudienceFilters {
+  const submitted = Object.fromEntries(Object.keys(filterFields.shape)
+    .filter((key) => params[key] !== undefined && params[key] !== "")
+    .map((key) => [key, params[key]]));
+  return audienceFilters.parse(submitted);
+}
+
+export function filterQuery(filters: AudienceFilters, page = 1) {
+  const query = new URLSearchParams(filters);
+  if (page > 1) query.set("page", String(page));
+  return query.toString();
+}

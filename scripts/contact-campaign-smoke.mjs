@@ -40,8 +40,8 @@ const createWorkspace = async (request, prefix) => json(await request("/api/auth
 }));
 const path = "/api/leads/import";
 const csv = [
-  "Name,Phone,Email,Product",
-  "Riya Synthetic,9876543210,RIYA@example.test,Demat",
+  "Name,phone_number,Email,Product,City",
+  "Riya Synthetic,9876543210,RIYA@example.test,Demat,Pune",
   "Riya Synthetic,+919876543210,riya@example.test,Demat",
   "Kiran Synthetic,not-a-number,kiran@example.test,Demat",
   "Mina Synthetic,+919812345678,mina@example.test,Demat",
@@ -51,7 +51,7 @@ function upload(action, token) {
   const data = new FormData();
   data.append("file", new File([csv], "synthetic.csv", { type: "text/csv" }));
   data.append("action", action);
-  if (action === "preview") data.append("options", JSON.stringify({ sheet: 1, country: "IN", mapping }));
+  if (action === "preview") data.append("options", JSON.stringify({ sheet: 1, country: "IN", mode: "voice", mapping }));
   if (token) data.append("token", token);
   return data;
 }
@@ -68,7 +68,7 @@ try {
   await json(await viewer("/api/auth/organization/set-active", { organizationId: workspace.id }));
 
   const inspected = await json(await owner(path, upload("inspect")));
-  assert.deepEqual(inspected.headers, ["Name", "Phone", "Email", "Product"]);
+  assert.deepEqual(inspected.headers, ["Name", "phone_number", "Email", "Product", "City"]);
   const preview = await json(await owner(path, upload("preview")));
   assert.deepEqual(preview.summary, { ready: 2, duplicate: 1, review: 1 });
   assert.equal((await other(path, upload("confirm", preview.token))).status, 409);
@@ -93,6 +93,13 @@ try {
   assert.equal(riya.phone, "+919876543210");
   assert.equal(riya.email, "riya@example.test");
   assert.equal(riya.metadata.contactImport.batchId, receipts[0].batchId);
+  assert.deepEqual(riya.metadata.customFields, { City: "Pune" });
+  const html = async (client, path) => (await client(path, undefined, "GET")).text();
+  const filtered = await html(owner, "/leads?batch=" + receipts[0].batchId + "&q=Riya&stage=new");
+  assert(filtered.includes("Riya Synthetic") && !filtered.includes("Mina Synthetic"));
+  assert(filtered.includes("Create campaign from results"));
+  assert((await html(owner, "/leads/" + riya.id)).includes("Pune"));
+  assert(!(await html(other, "/leads/" + riya.id)).includes("Pune"));
 
   const { id: agentId } = await json(await owner("/api/voice/agents", { operation: "create", config: {
     name: "Campaign fixture", systemPrompt: "Answer questions about the simulation.", language: "en-IN",
@@ -125,6 +132,45 @@ try {
   const revoked = await (await owner(pagePath, undefined, "GET")).text();
   assert(!revoked.includes("Eligible for voice") && revoked.includes("No current voice consent"));
 
+  const origin = { audienceFilters: { batch: receipts[0].batchId }, ...campaign, restrictToImports: false };
+  const { id: runId } = await json(await owner("/api/campaigns", origin), 201);
+  const change = (client, action, version, fields = {}) => client("/api/campaigns", { id: runId, action, version, ...fields }, "PATCH");
+  const inHour = new Date(Date.now() + 3600000).toISOString();
+  const tomorrow = new Date(Date.now() + 86400000).toISOString();
+  assert.equal((await change(viewer, "start", 0)).status, 403);
+  assert.equal((await change(other, "start", 0)).status, 404);
+  assert.equal((await change(owner, "schedule", 0, { startsAt: tomorrow, endsAt: inHour })).status, 422);
+  await json(await change(owner, "schedule", 0, { startsAt: inHour, endsAt: tomorrow }));
+  // A second batch makes checkpoint preservation observable.
+  await db.query(`insert into leads (organization_id, first_name, product_interest, metadata)
+    select $1, 'Window fixture ' || i, 'Demat', jsonb_build_object('contactImport', jsonb_build_object('batchId', $2::text))
+    from generate_series(1,25) i`, [workspace.id, receipts[0].batchId]);
+  assert.equal((await json(await change(owner, "start", 1))).status, "preview_running");
+  assert.equal((await change(owner, "advance", 2)).status, 409, "future start must block processing");
+  await json(await change(owner, "schedule", 2, { startsAt: null, endsAt: tomorrow }));
+  const advances = await Promise.all([change(owner, "advance", 3), change(owner, "advance", 3)]);
+  assert.deepEqual(advances.map((r) => r.status).sort(), [200,409]);
+  await json(await change(owner, "pause", 4));
+  assert.equal((await change(owner, "advance", 5)).status, 409, "a paused campaign cannot advance");
+  const state = async () => (await db.query(
+    "select count(*)::int as total, count(result)::int as checked from campaign_preview_leads where organization_id=$1 and campaign_id=$2",
+    [workspace.id,runId])).rows[0];
+  assert.deepEqual(await state(), { total: 27, checked: 25 });
+  assert((await html(owner, "/campaigns/" + runId)).includes("Resume dry run"));
+  await db.query("update campaigns set ends_at=now()-interval '1 second' where id=$1", [runId]);
+  assert.equal((await change(owner, "resume", 5)).status, 409, "expired window must block resumption");
+  await json(await change(owner, "schedule", 5, { startsAt: null, endsAt: tomorrow }));
+  await json(await change(owner, "resume", 6));
+  // Change consent after snapshot and prove the final check uses the current value.
+  const pending = (await db.query("select lead_id from campaign_preview_leads where campaign_id=$1 and result is null limit 1", [runId])).rows[0].lead_id;
+  await db.query("update leads set status='opted_out' where id=$1", [pending]);
+  assert.equal((await json(await change(owner, "advance", 7))).status, "preview_completed");
+  assert.deepEqual(await state(), { total: 27, checked: 27 });
+  assert.equal((await db.query("select result from campaign_preview_leads where campaign_id=$1 and lead_id=$2", [runId, pending])).rows[0].result, "opted_out");
+  assert.equal((await change(owner, "start", 8)).status, 409);
+  assert.equal((await db.query("select count(*)::int as n from calls where organization_id=$1", [workspace.id])).rows[0].n, 0);
+  assert((await html(owner, "/leads/" + riya.id)).includes("Campaign dry runs"));
+  console.log("Passed filtered audience handoff, run windows, pause and resume, stale retries, eligibility checks and terminal state.");
   console.log("Passed contact review, tenant isolation, repeat confirmation, published campaign revisions, and consent-aware previews.");
 } finally {
   await db.end();

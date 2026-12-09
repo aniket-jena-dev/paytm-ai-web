@@ -10,24 +10,29 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { CampaignForm } from "@/features/campaigns/campaign-form";
 import { getAudiencePreview, getCampaign, listPublishedAgents } from "@/features/campaigns/data";
-import { formatCampaignStatus, formatProduct } from "@/features/campaigns/labels";
+import { describeAudience, formatWindow, formatCampaignStatus, formatProduct } from "@/features/campaigns/labels";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
+import { dryRunProgress, listDryRunResults } from "@/features/campaigns/controls";
+import { RunPanel } from "@/features/campaigns/run-panel";
+import { readAudienceFilters, voiceLabels, type QueryParams, type AudienceFilters } from "@/features/leads/filters";
 import Loading from "../../loading";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<QueryParams> };
 type Campaign = NonNullable<Awaited<ReturnType<typeof getCampaign>>>;
 
-const eligibilityLabels = {
-  eligible: "Eligible for voice",
-  missing_phone: "No valid phone number",
-  no_voice_consent: "No current voice consent",
-} as const;
+const eligibilityLabels = voiceLabels;
 
 const numberFormat = new Intl.NumberFormat("en-IN");
 
-async function CampaignDetails({ params }: Props) {
+async function CampaignDetails({ params, searchParams }: Props) {
   const { id } = await params;
-  if (id === "new") return <NewCampaign />;
+  if (id === "new") {
+    const query = await searchParams;
+    let filters: AudienceFilters | undefined;
+    try { if (query.audience === "leads") filters = readAudienceFilters(query); }
+    catch { notFound(); }
+    return <NewCampaign filters={filters} />;
+  }
   if (!z.uuid().safeParse(id).success) notFound();
 
   const workspace = await getAuthorizedWorkspace("workspace:view");
@@ -35,6 +40,7 @@ async function CampaignDetails({ params }: Props) {
 
   const campaign = await getCampaign(workspace.organizationId, id);
   if (!campaign) notFound();
+  const [manager, progress] = await Promise.all([getAuthorizedWorkspace("campaigns:manage"), dryRunProgress(workspace.organizationId, id)]);
 
   return (
     <>
@@ -67,18 +73,22 @@ async function CampaignDetails({ params }: Props) {
                     : "Unassigned"}
                 </dd>
               </div>
+              <div className="col-span-2"><dt className="text-muted-foreground">Time window</dt><dd>{formatWindow(campaign.startsAt, campaign.endsAt)}</dd></div>
+              {campaign.audienceFilters && <div className="col-span-2"><dt className="text-muted-foreground">Lead filters</dt><dd>{describeAudience(campaign.audienceFilters)}</dd></div>}
             </dl>
           </CardContent>
         </Card>
+        <RunPanel id={campaign.id} version={campaign.controlVersion} status={campaign.status} startsAt={campaign.startsAt?.toISOString() ?? null}
+          endsAt={campaign.endsAt?.toISOString() ?? null} manager={!!manager} progress={progress} hasRevision={!!campaign.agentRevisionId} />
         <Suspense fallback={<Loading />}>
-          <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />
+          {campaign.status.startsWith("preview_") ? <SavedAudience organizationId={workspace.organizationId} id={id} /> : <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />}
         </Suspense>
       </div>
     </>
   );
 }
 
-async function NewCampaign() {
+async function NewCampaign({ filters }: { filters?: AudienceFilters }) {
   const workspace = await getAuthorizedWorkspace("campaigns:manage");
   if (!workspace) notFound();
 
@@ -93,7 +103,7 @@ async function NewCampaign() {
         <h1 tabIndex={-1} data-page-path="/campaigns/new">New campaign</h1>
         <p>Choose a published agent and save a draft to preview its audience.</p>
       </header>
-      {agents.length ? <CampaignForm agents={agents} /> : (
+      {agents.length ? <CampaignForm agents={agents} filters={filters} /> : (
         <WorkspaceEmpty icon={<Bot />} title="Publish a voice agent first"
           description={voiceManager
             ? "Publish a revision in AI Agents. That revision can then be assigned to a campaign."
@@ -107,6 +117,17 @@ async function NewCampaign() {
       )}
     </>
   );
+}
+
+async function SavedAudience({ organizationId, id }: { organizationId: string; id: string }) {
+  const rows = await listDryRunResults(organizationId, id);
+  return <Card><CardHeader><CardTitle><h2>Saved audience</h2></CardTitle>
+    <CardDescription>Up to 50 contacts. Results record eligibility at the time of each check.</CardDescription></CardHeader>
+    <CardContent><Table aria-label="Saved audience"><TableHeader><TableRow><TableHead>Lead</TableHead><TableHead>Dry run result</TableHead></TableRow></TableHeader>
+      <TableBody>{rows.map((row) => <TableRow key={row.id}><TableHead scope="row">
+        {row.archived ? row.name : <Link className="lead-link" href={"/leads/" + row.id}>{row.name}</Link>}</TableHead>
+        <TableCell>{row.result ? voiceLabels[row.result as keyof typeof voiceLabels] ?? "Archived" : "Awaiting check"}</TableCell>
+      </TableRow>)}</TableBody></Table></CardContent></Card>;
 }
 
 async function AudiencePreview({ organizationId, campaign }: { organizationId: string; campaign: Campaign }) {
