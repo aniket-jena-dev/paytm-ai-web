@@ -17,10 +17,10 @@ export type AudienceFilters = z.infer<typeof audienceFilters>;
 export type QueryParams = Record<string, string | string[] | undefined>;
 
 export const voiceLabels = {
-  eligible: "Eligible for voice",
+  eligible: "Ready for dry run",
   missing_phone: "No valid phone number",
-  no_voice_consent: "No current voice consent",
-  opted_out: "Opted out",
+  no_voice_consent: "Consent missing under previous rules",
+  opted_out: "Do not call",
 };
 
 export function readAudienceFilters(params: QueryParams): AudienceFilters {

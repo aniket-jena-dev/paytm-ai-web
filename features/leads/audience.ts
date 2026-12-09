@@ -1,22 +1,30 @@
 import "server-only";
 import { and, desc, eq, gte, lt, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { communicationConsents as consent, leads } from "@/db/schema";
+import { communicationConsents as consent, doNotCall, leads } from "@/db/schema";
 import type { AudienceFilters, voiceLabels } from "./filters";
 
 export type VoiceEligibility = keyof typeof voiceLabels;
 
 export function voiceEligibility(organizationId: string) {
-  const latest = db.select({ granted: sql<boolean>`
-    ${consent.purpose} = 'campaign_outreach' and ${consent.status} = 'granted'
-    and ${consent.grantedAt} <= now() and ${consent.revokedAt} is null` })
-    .from(consent).where(and(eq(consent.organizationId, organizationId), eq(consent.leadId, leads.id),
-      eq(consent.channel, "voice"), sql`${consent.purpose} in ('campaign_outreach', 'all')`))
+  const latest = db.select({
+    blocked: sql<boolean>`${consent.status} in ('revoked', 'denied', 'opted_out') or ${consent.revokedAt} <= now()`,
+  }).from(consent).where(and(eq(consent.organizationId, organizationId), eq(consent.leadId, leads.id),
+    eq(consent.channel, "voice"), sql`${consent.purpose} in ('campaign_outreach', 'all')`,
+    sql`coalesce(${consent.grantedAt}, ${consent.revokedAt}, now()) <= now()`))
     .orderBy(sql`greatest(${consent.grantedAt}, ${consent.revokedAt}) desc nulls last`,
       sql`(${consent.revokedAt} is not null or ${consent.status} <> 'granted') desc`, desc(consent.id)).limit(1);
-  return sql<VoiceEligibility>`case when ${leads.status} = 'opted_out' then 'opted_out'
+  const suppressed = db.select({ id: doNotCall.id }).from(doNotCall)
+    .where(and(eq(doNotCall.organizationId, organizationId), eq(doNotCall.phone, leads.phone)));
+  const legacy = alias(leads, "opted_out_leads");
+  const optedOut = db.select({ id: legacy.id }).from(legacy)
+    .where(and(eq(legacy.organizationId, organizationId), eq(legacy.phone, leads.phone), eq(legacy.status, "opted_out")));
+  return sql<VoiceEligibility>`case
+    when ${leads.status} = 'opted_out' or exists (${suppressed}) or exists (${optedOut})
+      or coalesce((${latest}), false) then 'opted_out'
     when not coalesce(${leads.phone} ~ '^[+][1-9][0-9]{7,14}$', false) then 'missing_phone'
-    when coalesce((${latest}), false) then 'eligible' else 'no_voice_consent' end`;
+    else 'eligible' end`;
 }
 
 export function leadScope(organizationId: string, filters: AudienceFilters) {

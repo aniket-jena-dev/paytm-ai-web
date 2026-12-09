@@ -5,6 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getAuthorizedWorkspace } from "@/lib/authorization";
+import { DoNotCallForm } from "@/features/leads/do-not-call-form";
 import { getLead } from "@/features/leads/data";
 import { leadLabel, LeadStage } from "@/features/leads/lead-table";
 import { voiceLabels } from "@/features/leads/filters";
@@ -15,7 +17,7 @@ type Props = { params: Promise<{ id: string }> };
 
 async function LeadDetails({ params }: Props) {
   const { id } = await params;
-  const lead = await getLead(id);
+  const [lead, operator] = await Promise.all([getLead(id), getAuthorizedWorkspace("campaigns:manage")]);
   if (!lead) notFound();
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ");
   const received = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(lead.createdAt);
@@ -24,7 +26,7 @@ async function LeadDetails({ params }: Props) {
     contactImport: z.object({ filename: z.string(), sheet: z.string(), row: z.number() }).optional().catch(undefined),
   }).safeParse(lead.metadata).data;
   const fields = [
-    ["Voice eligibility", voiceLabels[lead.voice]], ["Lead score", lead.score?.toString() ?? "Unscored"],
+    ["Outbound dry run", voiceLabels[lead.voice]], ["Lead score", lead.score?.toString() ?? "Unscored"],
     ["Product interest", leadLabel(lead.product)], ["Acquisition source", leadLabel(lead.source)],
     ["Received", received], ["Email", lead.email ?? "—"], ["Phone", lead.phone ?? "—"],
     ["Preferred language", lead.preferredLanguage ?? "—"],
@@ -48,6 +50,8 @@ async function LeadDetails({ params }: Props) {
             {lead.campaignId && <div><dt>Attributed campaign</dt><dd><Link className="lead-link" href={"/campaigns/" + lead.campaignId}>{lead.campaignName}</Link></dd></div>}
             {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
+          {operator && lead.phone && /^\+[1-9]\d{7,14}$/.test(lead.phone) && lead.voice !== "opted_out" &&
+            <DoNotCallForm key={lead.id} leadId={lead.id} expectedPhone={lead.phone} />}
         </CardContent>
       </Card>
       {metadata?.contactImport && <Card className="mt-4"><CardHeader><CardTitle><h2>Import details</h2></CardTitle></CardHeader>

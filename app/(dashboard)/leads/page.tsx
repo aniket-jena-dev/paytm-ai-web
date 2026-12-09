@@ -34,7 +34,7 @@ async function LeadResults({ searchParams }: Props) {
         <Megaphone data-icon="inline-start" />Create campaign from results</Link></Button>}
       {importer && <Button asChild><Link href="/leads/import"><Upload data-icon="inline-start" />Import contacts</Link></Button>}
     </div>
-    <dl className="grid grid-cols-3 gap-2">{[["Matching leads", data.counts.total], ["Voice eligible", data.counts.ready],
+    <dl className="grid grid-cols-3 gap-2">{[["Matching leads", data.counts.total], ["Ready for dry run", data.counts.ready],
       ["File imports", data.counts.imported]].map(([label, value]) => <Card key={label} size="sm"><CardContent>
         <dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString("en-IN")}</dd>
       </CardContent></Card>)}</dl>
@@ -53,6 +53,6 @@ async function LeadResults({ searchParams }: Props) {
 
 export default function Leads(props: Props) {
   return <><header className="page-heading"><h1 tabIndex={-1} data-page-path="/leads">Leads</h1>
-    <p>Find contacts, check voice eligibility and build a campaign audience.</p></header>
+    <p>Find contacts, check outbound status and build a campaign audience.</p></header>
     <Suspense fallback={<Loading />}><LeadResults {...props} /></Suspense></>;
 }

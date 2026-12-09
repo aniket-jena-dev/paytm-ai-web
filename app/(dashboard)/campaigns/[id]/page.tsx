@@ -136,7 +136,7 @@ async function AudiencePreview({ organizationId, campaign }: { organizationId: s
     <Card>
       <CardHeader>
         <CardTitle><h2 id="campaign-audience">Audience preview</h2></CardTitle>
-        <CardDescription>Calling is disabled in preview. Eligibility requires a valid phone number and current voice consent.</CardDescription>
+        <CardDescription>The dry run checks for a valid phone number and workspace opt-outs. Live dialing uses separate telecom checks.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         <dl className="grid grid-cols-3 gap-x-2 gap-y-3 border-b pb-4 text-sm sm:gap-x-6">
@@ -145,7 +145,7 @@ async function AudiencePreview({ organizationId, campaign }: { organizationId: s
             <dd className="mt-1 font-semibold tabular-nums">{numberFormat.format(total)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Eligible</dt>
+            <dt className="text-muted-foreground">Ready for dry run</dt>
             <dd className="mt-1 font-semibold tabular-nums">{numberFormat.format(eligible)}</dd>
           </div>
           <div>
@@ -161,7 +161,7 @@ async function AudiencePreview({ organizationId, campaign }: { organizationId: s
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Lead</TableHead>
-                <TableHead scope="col">Voice eligibility</TableHead>
+                <TableHead scope="col">Dry run status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

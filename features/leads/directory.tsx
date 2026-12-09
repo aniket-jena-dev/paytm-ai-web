@@ -18,7 +18,7 @@ export function DirectoryFilters({ data, filters, sort }: { data: Page; filters:
   if (filters.batch && !batchOptions.some(([id]) => id === filters.batch)) batchOptions.push([filters.batch, "Selected import"]);
   const groups: [keyof AudienceFilters, string, string[][]][] = [
     ["stage", "Stage", choices(data.stages)], ["product", "Product", choices(data.products)],
-    ["source", "Source", choices(data.sources)], ["voice", "Voice eligibility", Object.entries(voiceLabels)],
+    ["source", "Source", choices(data.sources)], ["voice", "Outbound dry run", Object.entries(voiceLabels).filter(([key]) => key !== "no_voice_consent" || filters.voice === key)],
     ["batch", "Import batch", batchOptions], ["campaign", "Attributed campaign", data.attributed.map((item) => [item.id, item.name])],
   ];
   return <form action="/leads" className="grid gap-3 border-b pb-4">
@@ -48,7 +48,7 @@ export function DirectoryFilters({ data, filters, sort }: { data: Page; filters:
 
 export function DirectoryTable({ records }: { records: Page["records"] }) {
   return <Table aria-label="Matching leads"><TableHeader><TableRow>
-    {["Contact", "Stage", "Voice eligibility", "Acquisition", "Received"].map((title) => <TableHead key={title}>{title}</TableHead>)}
+    {["Contact", "Stage", "Outbound dry run", "Acquisition", "Received"].map((title) => <TableHead key={title}>{title}</TableHead>)}
   </TableRow></TableHeader><TableBody>{records.map((lead) =>
     <TableRow key={lead.id}>
       <TableHead scope="row" className="max-w-64 whitespace-normal">

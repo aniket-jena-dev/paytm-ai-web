@@ -24,3 +24,9 @@ Send JSON to the exact eventUrl from provision. Shape: `{ version: 1, id, callId
 Set `X-PAI-Timestamp` to current Unix seconds and `X-PAI-Signature` to `sha256=<lowercase hex>`, using HMAC-SHA256 over the bytes of `timestamp + "." + rawBody`. Re-sign retries with a fresh timestamp. PAI rejects over-five-minute skew, deduplicates by event ID, and prevents later events from replacing a terminal state. An acknowledged duplicate returns 200. The service should retry transient transport and 5xx errors, not other 4xx errors.
 
 A fake service used by the local smoke check validates provisioning and signed state transitions. It does not return a working media answer or connect to Deepgram, Gemini or TTS.
+
+## Live call behavior
+
+- Handle caller-initiated inquiries within the current conversation. Record a callback request for its specific purpose if the caller asks for one. An inbound conversation or inquiry does not grant permission for separate promotional campaigns.
+- For questions outside the agent’s scope or an explicit request for a person, route the current conversation to the configured senior sales queue. If no representative is available, offer to record a follow-up request and confirm only after the request is saved.
+- When a caller asks to stop future promotional calls, record the workspace’s Do Not Call request against the number. Before live promotional dispatch, check workspace Do Not Call, telecom preferences and applicable registered consent. End-to-end transfer and voice-triggered opt-out recording require live telephony integration.

@@ -62,7 +62,7 @@ try {
   await signup(other, "other-");
   const reader = await signup(viewer, "viewer-");
   const workspace = await createWorkspace(owner, "import");
-  await createWorkspace(other, "other");
+  const secondWorkspace = await createWorkspace(other, "other");
   await db.query("insert into member (organization_id, user_id, role) values ($1, $2, 'viewer')",
     [workspace.id, reader.user.id]);
   await json(await viewer("/api/auth/organization/set-active", { organizationId: workspace.id }));
@@ -119,18 +119,19 @@ try {
   const withoutConsent = await (await owner(pagePath, undefined, "GET")).text();
   assert(withoutConsent.includes("Pitch draft"), "The campaign heading must load");
   assert(withoutConsent.includes("Riya"), "Imported matching contacts must appear in the audience");
-  assert(withoutConsent.includes("No current voice consent"), "Imported contacts must start without voice consent");
+  assert(withoutConsent.includes("Ready for dry run"), "Imported contacts without consent can pass a dry run");
+  assert(!withoutConsent.includes("Do not call"), "Imported contacts start without a workspace opt-out");
   assert(!(await (await other(pagePath, undefined, "GET")).text()).includes("Pitch draft"));
 
   const addConsent = (status, revokedAt) => db.query(
     "insert into communication_consents (organization_id, lead_id, channel, purpose, status, source, granted_at, revoked_at) values ($1, $2, 'voice', 'campaign_outreach', $3, 'synthetic_test', now() - interval '1 minute', $4)",
     [workspace.id, riya.id, status, revokedAt],
   );
-  await addConsent("granted", null);
-  assert((await (await owner(pagePath, undefined, "GET")).text()).includes("Eligible for voice"));
   await addConsent("revoked", new Date());
   const revoked = await (await owner(pagePath, undefined, "GET")).text();
-  assert(!revoked.includes("Eligible for voice") && revoked.includes("No current voice consent"));
+  assert(revoked.includes("Do not call"), "Historical voice revocations still block the lead");
+  assert((await html(owner, "/leads/" + riya.id)).includes("Do not call"));
+  assert(!(await html(viewer, "/leads/" + contacts[0].id)).includes("Record a Do Not Call request"));
 
   const origin = { audienceFilters: { batch: receipts[0].batchId }, ...campaign, restrictToImports: false };
   const { id: runId } = await json(await owner("/api/campaigns", origin), 201);
@@ -161,9 +162,35 @@ try {
   assert.equal((await change(owner, "resume", 5)).status, 409, "expired window must block resumption");
   await json(await change(owner, "schedule", 5, { startsAt: null, endsAt: tomorrow }));
   await json(await change(owner, "resume", 6));
-  // Change consent after snapshot and prove the final check uses the current value.
+  // Record a number-level opt-out after snapshot and prove the final batch rechecks it.
   const pending = (await db.query("select lead_id from campaign_preview_leads where campaign_id=$1 and result is null limit 1", [runId])).rows[0].lead_id;
-  await db.query("update leads set status='opted_out' where id=$1", [pending]);
+  await db.query("update leads set phone=$2 where id=$1", [pending, "+12025550142"]);
+  const duplicateIn = async (organizationId, name) => (await db.query(
+    "insert into leads (organization_id, first_name, phone) values ($1,$2,$3) returning id",
+    [organizationId, name, "+12025550142"])).rows[0].id;
+  const sameTenant = await duplicateIn(workspace.id, "Local duplicate");
+  const otherTenant = await duplicateIn(secondWorkspace.id, "Independent contact");
+  const leadPage = "/leads/" + sameTenant;
+  const beforeOptOut = await html(owner, leadPage);
+  assert(beforeOptOut.includes("Record a Do Not Call request"));
+  const action = new FormData();
+  for (const match of beforeOptOut.matchAll(/<input[^>]*name="(\$ACTION[^"]+)"[^>]*>/g)) {
+    const value = / value="([^"]*)"/.exec(match[0])?.[1] ?? "";
+    action.append(match[1], value.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+  }
+  assert([...action.keys()].some((key) => key.startsWith("$ACTION_REF_")), "The rendered opt-out form has a server action");
+  action.set("confirm", "on");
+  const totalSuppressions = async () => (await db.query(
+    "select count(*)::int as n from do_not_call where organization_id=$1 and phone=$2", [workspace.id, "+12025550142"])).rows[0].n;
+  await viewer(leadPage, action);
+  await other(leadPage, action);
+  assert.equal(await totalSuppressions(), 0);
+  await owner(leadPage, action);
+  await owner(leadPage, action);
+  assert.equal(await totalSuppressions(), 1, "Repeated owner submissions create one suppression");
+  assert((await html(owner, "/leads/" + pending)).includes("Do not call"), "Opt-out applies across duplicates");
+  const independent = await html(other, "/leads/" + otherTenant);
+  assert(independent.includes("Ready for dry run") && !independent.includes("Do not call"));
   assert.equal((await json(await change(owner, "advance", 7))).status, "preview_completed");
   assert.deepEqual(await state(), { total: 27, checked: 27 });
   assert.equal((await db.query("select result from campaign_preview_leads where campaign_id=$1 and lead_id=$2", [runId, pending])).rows[0].result, "opted_out");
@@ -171,7 +198,7 @@ try {
   assert.equal((await db.query("select count(*)::int as n from calls where organization_id=$1", [workspace.id])).rows[0].n, 0);
   assert((await html(owner, "/leads/" + riya.id)).includes("Campaign dry runs"));
   console.log("Passed filtered audience handoff, run windows, pause and resume, stale retries, eligibility checks and terminal state.");
-  console.log("Passed contact review, tenant isolation, repeat confirmation, published campaign revisions, and consent-aware previews.");
+  console.log("Passed contact review, tenant isolation, repeat confirmation, published campaign revisions, and phone-level Do Not Call checks.");
 } finally {
   await db.end();
 }

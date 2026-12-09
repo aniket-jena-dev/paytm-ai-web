@@ -59,7 +59,7 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
       variant={action === "pause" ? "outline" : "default"} onClick={() => void submit({ id, version, action })}>{label}</Button>;
   }
   return <Card><CardHeader><CardTitle><h2>Campaign dry run</h2></CardTitle>
-    <CardDescription>Starting saves the audience. Each batch checks current voice eligibility. No calls are placed.</CardDescription></CardHeader>
+    <CardDescription>Starting saves the audience. Each batch checks phone format and current workspace opt-outs. No calls are placed.</CardDescription></CardHeader>
     <CardContent className="grid gap-4">
       {editable && <form key={String(startsAt) + String(endsAt)} onSubmit={save} onChange={() => setDirty(true)} className="grid gap-3">
         <FieldGroup className="grid gap-3 sm:grid-cols-2">
@@ -73,7 +73,7 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
       {progress.total > 0 && <div>
         <p className="font-medium">{progress.checked} of {progress.total} checked</p>
         <progress className="w-full accent-primary" value={progress.checked} max={progress.total} aria-label="Dry run progress" />
-        <p className="text-sm text-muted-foreground">{progress.eligible} eligible · {progress.checked - progress.eligible} excluded · {progress.total - progress.checked} pending</p>
+        <p className="text-sm text-muted-foreground">{progress.eligible} passed · {progress.checked - progress.eligible} excluded · {progress.total - progress.checked} pending</p>
       </div>}
       {editable && <div className="flex flex-wrap gap-2">
         {status === "draft" && control("start", "Start dry run")}

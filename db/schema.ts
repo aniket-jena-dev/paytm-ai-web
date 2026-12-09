@@ -510,6 +510,17 @@ export const conversions = pgTable(
     ),
   ],
 ).enableRLS();
+export const doNotCall = pgTable("do_not_call", {
+  id: id(),
+  organizationId: uuid("organization_id").notNull().references(() => organization.id),
+  phone: text("phone").notNull(),
+  recordedBy: uuid("recorded_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, t => [
+  uniqueIndex("do_not_call_org_phone_idx").on(t.organizationId, t.phone),
+  check("do_not_call_e164", sql`${t.phone} ~ '^[+][1-9][0-9]{7,14}$'`),
+]).enableRLS();
+
 export const communicationConsents = pgTable(
   "communication_consents",
   {

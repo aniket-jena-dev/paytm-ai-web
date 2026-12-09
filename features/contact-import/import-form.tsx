@@ -284,7 +284,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
               <Button type="button" disabled={!preview.summary.ready || !!busy} onClick={confirm}>
                 Import {preview.summary.ready} {preview.summary.ready === 1 ? "contact" : "contacts"}
               </Button>
-              <p className="text-sm text-muted-foreground">Imported contacts start without outreach consent.</p>
+              <p className="text-sm text-muted-foreground">Existing Do Not Call entries still apply to imported numbers.</p>
             </div>
           </CardContent>
         </Card>

@@ -118,7 +118,7 @@ export function CampaignForm({ agents, filters }: { agents: PublishedAgent[]; fi
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                  <FieldDescription id="campaign-audience-help">Voice consent is checked in the preview.</FieldDescription>
+                  <FieldDescription id="campaign-audience-help">The preview checks phone format and workspace opt-outs.</FieldDescription>
                 </Field>
               </FieldGroup>}
             </FieldGroup>
