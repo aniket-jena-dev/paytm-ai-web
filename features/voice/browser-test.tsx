@@ -68,6 +68,7 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
   const [active, setActive] = useState(false);
   const [error, setError] = useState("");
   const [hasResult, setHasResult] = useState(false);
+  const [playbackBlocked, setPlaybackBlocked] = useState(false);
 
   useEffect(() => () => {
     if (running.current) stop(running.current, "ended");
@@ -80,8 +81,20 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
     running.current = null;
     if (output.current) output.current.srcObject = null;
     setActive(false);
+    setPlaybackBlocked(false);
     setStatus(message ? "Connection ended" : "Test ended");
     if (message) setError(message);
+  }
+
+  async function playAudio(attempt: Attempt) {
+    const player = output.current;
+    if (!player || running.current !== attempt) return;
+    try {
+      await player.play();
+      if (running.current === attempt) setPlaybackBlocked(false);
+    } catch {
+      if (running.current === attempt) setPlaybackBlocked(true);
+    }
   }
 
   async function start() {
@@ -96,7 +109,15 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
         finish(attempt, "Browser voice testing requires WebRTC and a secure origin.");
         return;
       }
-      attempt.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      try {
+        attempt.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (failure) {
+        const reason = failure instanceof DOMException ? failure.name : "";
+        finish(attempt, reason === "NotAllowedError"
+          ? "Allow microphone access in your browser, then try again."
+          : "Could not open your microphone. Check that it is connected and available.");
+        return;
+      }
       if (attempt.stopped) { attempt.stream.getTracks().forEach((track) => track.stop()); return; }
       setStatus("Starting voice session");
       const provision = await fetch(sessionsUrl, {
@@ -118,7 +139,9 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
       attempt.timeout = setTimeout(() => finish(attempt, "The audio connection timed out."), 25_000);
       const signal = AbortSignal.any([attempt.abort.signal, AbortSignal.timeout(24_000)]);
       peer.ontrack = ({ streams, track }) => {
-        if (output.current) output.current.srcObject = streams[0] ?? new MediaStream([track]);
+        if (!output.current || running.current !== attempt) return;
+        output.current.srcObject = streams[0] ?? new MediaStream([track]);
+        void playAudio(attempt);
       };
       peer.onconnectionstatechange = () => {
         if (attempt.stopped) return;
@@ -130,7 +153,9 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
         } else if (peer.connectionState === "disconnected") {
           setStatus("Reconnecting");
           attempt.disconnect = setTimeout(() => finish(attempt, "The audio connection was lost."), 5_000);
-        } else if (peer.connectionState === "failed") finish(attempt, "The audio connection failed.");
+        } else if (peer.connectionState === "failed" || peer.connectionState === "closed") {
+          finish(attempt, "The audio connection ended unexpectedly.");
+        }
       };
       for (const track of attempt.stream.getTracks()) peer.addTrack(track, attempt.stream);
       await peer.setLocalDescription(await peer.createOffer());
@@ -140,21 +165,32 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
         headers: { authorization: "Bearer " + session.token, "content-type": "application/json" },
         body: JSON.stringify(peer.localDescription),
       });
-      if (!response.ok) throw new Error("Offer rejected");
+      if (!response.ok) {
+        finish(attempt, response.status === 409
+          ? "This audio session has expired. Start a new test."
+          : "The voice service rejected the browser audio connection.");
+        return;
+      }
       await peer.setRemoteDescription(answer.parse(await response.json()));
-    } catch (failure) {
-      const denied = failure instanceof DOMException && failure.name === "NotAllowedError";
-      finish(attempt, denied ? "Allow microphone access in your browser, then try again." : "Could not connect browser audio.");
+    } catch {
+      finish(attempt, attempt.callId
+        ? "Could not reach the voice service to connect browser audio."
+        : "PAI could not start the voice session.");
     }
   }
 
   return (
     <div className="grid gap-3">
-      <p role="status" className="text-muted-foreground">{status}</p>
+      <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {/* This stream is a live call with no prerecorded audio. */}
       <audio ref={output} controls={active} autoPlay aria-label="Agent audio" className="max-w-full" />
       <div className="flex flex-wrap gap-2">
+        {active && playbackBlocked && (
+          <Button type="button" variant="outline" onClick={() => { if (running.current) void playAudio(running.current); }}>
+            Play agent audio
+          </Button>
+        )}
         {active ? (
           <Button type="button" variant="outline" onClick={() => { if (running.current) finish(running.current); }}>
             <PhoneOff data-icon="inline-start" /> End test

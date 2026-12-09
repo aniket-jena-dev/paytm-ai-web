@@ -7,7 +7,7 @@ import { terminalStatuses, voiceConnection } from "@/features/voice/contract";
 import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return problem("Invalid request origin.", 403);
+  if (!sameOrigin(request)) return problem("Open PAI at its configured address before starting a browser test.", 403);
   const workspace = await voiceAdmin();
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
   const input = z.strictObject({ agentId: z.uuid() }).safeParse(await readJson(request));
@@ -34,6 +34,15 @@ export async function POST(request: Request) {
       const message = "The voice service rejected the saved configuration. Check the language, models, and voice presets.";
       await failProvisioning(call.id, "Voice service rejected the agent configuration");
       return problem(message, 409);
+    }
+    if (response.status === 401) {
+      const message = "The voice service rejected PAI’s credentials. Check that both services use the same voice service token.";
+      await failProvisioning(call.id, "Voice service rejected PAI credentials");
+      return problem(message, 502);
+    }
+    if (response.status === 503) {
+      await failProvisioning(call.id, "Voice service is temporarily unavailable");
+      return problem("The voice service is busy or unavailable. Try again shortly.", 503);
     }
     if (!response.ok) throw new Error("Provisioning rejected");
     const body = await readBody(response, 32 * 1024);
