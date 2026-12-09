@@ -31,7 +31,8 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" tooltip="PAI overview">
+            <SidebarMenuButton asChild size="lg" tooltip="PAI overview"
+              className="group-data-[collapsible=icon]:justify-center">
               <Link href="/overview" onNavigate={() => closeMobile("overview")} aria-label="PAI (Paytm AI) overview">
                 <span className="brand-mark"><Activity /></span>
                 <span className="font-semibold group-data-[collapsible=icon]:hidden">PAI</span>
