@@ -58,12 +58,13 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
     voice: initial?.tts?.voice ?? presets?.tts.voice,
   };
 
+  const voiceLabels = new Map(presets?.voices?.map(({ id, label }) => [id, label]));
   const options = presets && {
     language: presets.languages,
     deepgramModel: [presets.stt.model],
     geminiModel: [presets.llm.model],
     ttsProvider: [presets.tts.provider],
-    voice: [presets.tts.voice],
+    voice: [presets.tts.voice, ...voiceLabels.keys()],
   };
 
   async function send(command: object) {
@@ -186,7 +187,8 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
                               <SelectGroup>
                                 {choices.map((choice) => (
                                   <SelectItem key={choice} value={choice}>
-                                    {presetLabels.get(choice) ?? choice}{!available.includes(choice) && " (saved)"}
+                                    {(name === "voice" ? voiceLabels.get(choice) : undefined)
+                                      ?? presetLabels.get(choice) ?? choice}{!available.includes(choice) && " (saved)"}
                                   </SelectItem>
                                 ))}
                               </SelectGroup>

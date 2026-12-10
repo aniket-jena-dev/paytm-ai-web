@@ -28,6 +28,7 @@ export const voicePresets = z.strictObject({
   stt: agentConfig.shape.stt,
   llm: agentConfig.shape.llm,
   tts: agentConfig.shape.tts,
+  voices: z.array(z.strictObject({ id: preset, label: z.string().trim().min(1).max(100) })).max(30).optional(),
 });
 export type VoicePresets = z.infer<typeof voicePresets>;
 
