@@ -30,3 +30,9 @@ A fake service used by the local smoke check validates provisioning and signed s
 - Handle caller-initiated inquiries within the current conversation. Record a callback request for its specific purpose if the caller asks for one. An inbound conversation or inquiry does not grant permission for separate promotional campaigns.
 - For questions outside the agent’s scope or an explicit request for a person, route the current conversation to the configured senior sales queue. If no representative is available, offer to record a follow-up request and confirm only after the request is saved.
 - When a caller asks to stop future promotional calls, record the workspace’s Do Not Call request against the number. Before live promotional dispatch, check workspace Do Not Call, telecom preferences and applicable registered consent. End-to-end transfer and voice-triggered opt-out recording require live telephony integration.
+
+## Synthetic campaign rehearsals
+
+The dashboard may include a `rehearsal` field in session provisioning. Supported values are `digital_gold`, `digital_silver`, `mutual_funds`, `unknown`, and `hindi_gold`. Scenarios start the agent’s opening automatically and use fixed synthetic context. The dashboard sends no customer record or phone number. Omit the field for the original browser test behavior.
+
+The voice service advertises `en-hi` when its configured Deepgram model supports Nova-3 multilingual recognition. Pipecat uses Cartesia Sonic 3.6 over HTTPS for this preset and routes each response using its first spoken word. Write Hindi in Devanagari and begin Hinglish turns with a Devanagari word. Deploy the updated voice service before using the new preset or rehearsal controls in the dashboard.

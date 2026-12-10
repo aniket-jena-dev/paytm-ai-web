@@ -24,6 +24,7 @@ const presetFields = [
 ] as const;
 
 const presetLabels = new Map([
+  ["en-hi", "Indian English and Hindi"],
   ["en-IN", "English (India)"],
   ["en-US", "English (US)"],
   ["hi-IN", "Hindi (India)"],

@@ -20,6 +20,8 @@ export const agentConfig = z.strictObject({
 });
 export type AgentConfig = z.infer<typeof agentConfig>;
 
+export const voiceRehearsal = z.enum(["digital_gold", "digital_silver", "mutual_funds", "unknown", "hindi_gold"]);
+
 export const voicePresets = z.strictObject({
   version: z.literal(1),
   languages: z.array(agentConfig.shape.language).min(1).max(20),

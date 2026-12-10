@@ -7,7 +7,7 @@ import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { voiceConnection } from "./contract";
+import { voiceConnection, voiceRehearsal } from "./contract";
 
 const sessionsUrl = "/api/voice/test-sessions";
 const sessionResponse = voiceConnection.extend({ callId: z.uuid() });
@@ -69,6 +69,7 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
   const [error, setError] = useState("");
   const [hasResult, setHasResult] = useState(false);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [rehearsal, setRehearsal] = useState("");
 
   useEffect(() => () => {
     if (running.current) stop(running.current, "ended");
@@ -122,7 +123,7 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
       setStatus("Starting voice session");
       const provision = await fetch(sessionsUrl, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ agentId }), signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ agentId, rehearsal: voiceRehearsal.safeParse(rehearsal).data }), signal: AbortSignal.timeout(15_000),
       });
       if (!provision.ok) {
         const failure = await provision.json().catch(() => null);
@@ -181,6 +182,18 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
 
   return (
     <div className="grid gap-3">
+      <label className="grid gap-1.5 text-sm font-medium">
+        Synthetic lead for rehearsal
+        <select value={rehearsal} onChange={(event) => setRehearsal(event.target.value)} disabled={active || disabled}
+          className="h-11 w-full max-w-sm rounded-lg border border-control bg-card px-3">
+          <option value="">Open conversation</option>
+          <option value="digital_gold">Digital gold interest</option>
+          <option value="digital_silver">Digital silver interest</option>
+          <option value="mutual_funds">Mutual fund interest</option>
+          <option value="unknown">No recorded interest</option>
+          <option value="hindi_gold">Digital gold · Prefers Hindi</option>
+        </select>
+      </label>
       <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {/* This stream is a live call with no prerecorded audio. */}

@@ -54,4 +54,6 @@ For a control-plane smoke test, run PAI with `VOICE_SERVICE_URL=http://127.0.0.1
 
 ## Agent prompt files
 
+In **AI Agents → New agent**, choose **Start a Meera draft** for the separate Paytm gold, silver, and mutual fund rehearsal. Save it, choose a synthetic lead interest under **Browser voice test**, and speak to the agent. Use **Indian English and Hindi** when the voice service offers the Nova-3 bilingual preset. The preset requires a Cartesia voice suitable for both languages. The [Meera prompt](public/prompts/meera-paytm-investments.md) is also ready to upload.
+
 In **AI Agents**, choose a UTF-8 `.txt` or Markdown file, review or copy the imported system prompt, and save the draft. The file can be up to 1 MiB, and another upload replaces it. The voice service uses the saved prompt snapshot. With `GCS_AGENT_PROMPTS_BUCKET` set, PAI also archives saved prompt text in the private Cloud Storage bucket using Application Default Credentials. This is a server-side upload with workspace-scoped immutable object names. Keep the bucket private and give the runtime identity `storage.objects.create` permission on that bucket. Local prompt import also works without a bucket.

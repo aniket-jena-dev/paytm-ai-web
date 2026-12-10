@@ -3,19 +3,22 @@ import { z } from "zod";
 import { db } from "@/db";
 import { calls } from "@/db/schema";
 import { findAgent, savedConfig } from "@/features/voice/agents";
-import { terminalStatuses, voiceConnection } from "@/features/voice/contract";
+import { terminalStatuses, voiceConnection, voiceRehearsal } from "@/features/voice/contract";
 import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return problem("Open PAI at its configured address before starting a browser test.", 403);
   const workspace = await voiceAdmin();
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
-  const input = z.strictObject({ agentId: z.uuid() }).safeParse(await readJson(request));
-  if (!input.success) return problem("Invalid agent ID.", 400);
+  const input = z.strictObject({ agentId: z.uuid(), rehearsal: voiceRehearsal.optional() }).safeParse(await readJson(request));
+  if (!input.success) return problem("Invalid agent or rehearsal.", 400);
   const agent = await findAgent(workspace.id, input.data.agentId);
   if (!agent) return problem("Agent not found.", 404);
   const config = savedConfig(agent);
   if (!config.success) return problem("Save a complete draft before testing.", 409);
+  if (input.data.rehearsal === "hindi_gold" && !["en-hi", "hi-IN"].includes(config.data.language)) {
+    return problem("Choose a Hindi or English–Hindi voice preset for this rehearsal.", 409);
+  }
   const service = voiceService();
   if (!service) return problem("Voice service is not configured.", 503);
 
@@ -28,7 +31,9 @@ export async function POST(request: Request) {
     const response = await fetch(new URL("/v1/test-sessions", service.url), {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(8_000),
       headers: { authorization: "Bearer " + service.token, "content-type": "application/json" },
-      body: JSON.stringify({ version: 1, callId: call.id, agent: config.data, eventUrl: service.eventUrl }),
+      body: JSON.stringify({
+        version: 1, callId: call.id, agent: config.data, eventUrl: service.eventUrl, rehearsal: input.data.rehearsal,
+      }),
     });
     if (response.status === 422) {
       const message = "The voice service rejected the saved configuration. Check the language, models, and voice presets.";

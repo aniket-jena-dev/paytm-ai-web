@@ -16,7 +16,7 @@ const service = createServer(async (req, res) => {
   if (req.headers.authorization !== "Bearer " + token) { res.writeHead(401).end(); return; }
   if (req.method === "GET" && req.url === "/v1/test-presets") {
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      version: 1, languages: ["en-IN", "hi-IN"], stt: { provider: "deepgram", model: "test-model" },
+      version: 1, languages: ["en-IN", "hi-IN", "en-hi"], stt: { provider: "deepgram", model: "test-model" },
       llm: { provider: "gemini", model: "test-model" }, tts: { provider: "cartesia", voice: "default" },
     }));
     return;
@@ -103,6 +103,8 @@ try {
   assert.equal((await owner(agentPath, { operation: "create", config }, "POST", "https://elsewhere.example")).status, 403);
   const agentPage = await (await owner("/agents/new", undefined, "GET")).text();
   assert(agentPage.includes("Paytm Money demat onboarding rehearsal"), "New agent editor should prefill the Paytm demo prompt");
+  const meeraPage = await (await owner("/agents/new?template=meera", undefined, "GET")).text();
+  assert(meeraPage.includes("Meera") && meeraPage.includes("Digital silver on Paytm"), "Meera has a separate campaign draft");
   const { id } = await json(await owner(agentPath, { operation: "create", config: { ...config, firstMessage: "Legacy greeting" } }));
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, language: "invalid_code" } })).status, 400);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, tts: { ...config.tts, apiKey: "credential" } } })).status, 400);
@@ -113,9 +115,11 @@ try {
 
   const draft = { ...config, systemPrompt: "Updated draft. ".repeat(12_000).trim() };
   await json(await owner(agentPath, { operation: "save", agentId: id, config: draft }));
-  const call = await json(await owner(testPath, { agentId: id }));
+  assert.equal((await owner(testPath, { agentId: id, rehearsal: "unrecognised" })).status, 400);
+  const call = await json(await owner(testPath, { agentId: id, rehearsal: "digital_silver" }));
   const provision = provisioned.get(call.callId);
   assert.deepEqual(provision.agent, draft);
+  assert.equal(provision.rehearsal, "digital_silver");
   assert.equal((await other(testPath, { callId: call.callId, reason: "ended" }, "DELETE")).status, 404);
   const connected = eventFor(call.callId, "connected");
   assert.equal((await sendEvent(provision.eventUrl, connected, 0, false)).status, 401);
