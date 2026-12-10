@@ -5,7 +5,8 @@ import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getLeadPage } from "@/features/leads/data";
-import { DirectoryFilters, DirectoryTable } from "@/features/leads/directory";
+import { DirectoryTable } from "@/features/leads/directory";
+import { DirectoryFilters } from "@/features/leads/directory-filters";
 import { filterQuery, readAudienceFilters, type QueryParams } from "@/features/leads/filters";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import Loading from "../loading";
@@ -39,7 +40,8 @@ async function LeadResults({ searchParams }: Props) {
         <dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString("en-IN")}</dd>
       </CardContent></Card>)}</dl>
     <Card><CardHeader><CardTitle><h2>Lead directory</h2></CardTitle></CardHeader><CardContent className="grid gap-4">
-      <DirectoryFilters key={query + sort} data={data} filters={filters} sort={sort} />
+      <DirectoryFilters key={query + "&sort=" + sort} filters={filters} sort={sort}
+        stages={data.stages} products={data.products} sources={data.sources} batches={data.batches} campaigns={data.attributed} />
       {data.records.length ? <DirectoryTable records={data.records} /> : <WorkspaceEmpty icon={<Inbox />}
         title={query ? "No matching leads" : "No leads yet"} description={query ? "Adjust or clear the filters to see more leads." : "Import a contact list to build your first audience."} />}
       {data.pageCount > 1 && <nav aria-label="Lead pages" className="lead-pagination">
