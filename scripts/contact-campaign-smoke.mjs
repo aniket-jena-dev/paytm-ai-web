@@ -97,7 +97,8 @@ try {
   const html = async (client, path) => (await client(path, undefined, "GET")).text();
   const filtered = await html(owner, "/leads?batch=" + receipts[0].batchId + "&q=Riya&stage=new");
   assert(filtered.includes("Riya Synthetic") && !filtered.includes("Mina Synthetic"));
-  assert(filtered.includes("Create campaign from results"));
+  assert(filtered.replaceAll("<!-- -->", "").includes("Create campaign with 1 lead"),
+    "The campaign action must show the filtered audience count");
   assert((await html(owner, "/leads/" + riya.id)).includes("Pune"));
   assert(!(await html(other, "/leads/" + riya.id)).includes("Pune"));
 

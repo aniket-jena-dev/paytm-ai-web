@@ -13,6 +13,15 @@ import Loading from "../loading";
 
 type Props = { searchParams: Promise<QueryParams> };
 
+async function ImportContacts() {
+  const importer = await getAuthorizedWorkspace("contacts:import");
+  return importer && (
+    <Button asChild className="mobile-tap">
+      <Link href="/leads/import"><Upload data-icon="inline-start" />Import contacts</Link>
+    </Button>
+  );
+}
+
 async function LeadResults({ searchParams }: Props) {
   const params = await searchParams;
   let filters;
@@ -21,25 +30,41 @@ async function LeadResults({ searchParams }: Props) {
     <Link className="lead-link" href="/leads">Clear filters</Link></WorkspaceEmpty>; }
   const sort = params.sort === "oldest" || params.sort === "score" ? params.sort : "newest";
   const parsed = Number(params.page);
-  const [data, importer, manager] = await Promise.all([
+  const [data, manager] = await Promise.all([
     getLeadPage(Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1, filters, sort),
-    getAuthorizedWorkspace("contacts:import"), getAuthorizedWorkspace("campaigns:manage"),
+    getAuthorizedWorkspace("campaigns:manage"),
   ]);
   if (!data) return <WorkspaceEmpty icon={<Building2 />} title="Choose a workspace"
     description="Select a workspace from the top bar to see its leads." />;
   const query = filterQuery(filters);
   const pageLink = (page: number) => "/leads?" + filterQuery(filters, page) + "&sort=" + sort;
-  return <div className="grid gap-4">
-    <div className="flex flex-wrap justify-end gap-2">
-      {manager && data.counts.total > 0 && <Button asChild variant="outline"><Link href={"/campaigns/new?audience=leads" + (query ? "&" + query : "")}>
-        <Megaphone data-icon="inline-start" />Create campaign from results</Link></Button>}
-      {importer && <Button asChild><Link href="/leads/import"><Upload data-icon="inline-start" />Import contacts</Link></Button>}
-    </div>
-    <dl className="grid grid-cols-3 gap-2">{[["Matching leads", data.counts.total], ["Ready for dry run", data.counts.ready],
-      ["File imports", data.counts.imported]].map(([label, value]) => <Card key={label} size="sm"><CardContent>
-        <dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString("en-IN")}</dd>
-      </CardContent></Card>)}</dl>
-    <Card><CardHeader><CardTitle><h2>Lead directory</h2></CardTitle></CardHeader><CardContent className="grid gap-4">
+  const { total, ready, imported } = data.counts;
+  const count = total.toLocaleString("en-IN");
+  const leadLabel = total === 1 ? "lead" : "leads";
+  return <Card className="gap-4">
+    <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="grid gap-1">
+        <CardTitle><h2 className="tabular-nums">{count} matching {leadLabel}</h2></CardTitle>
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <div className="flex items-baseline gap-1">
+            <dt>Ready for dry run</dt>
+            <dd className="order-first font-medium text-foreground tabular-nums">{ready.toLocaleString("en-IN")}</dd>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <dt>Imported leads</dt>
+            <dd className="order-first font-medium text-foreground tabular-nums">{imported.toLocaleString("en-IN")}</dd>
+          </div>
+        </dl>
+      </div>
+      {manager && total > 0 && (
+        <Button asChild variant="outline" className="mobile-tap h-auto min-h-9 max-w-full whitespace-normal">
+          <Link href={"/campaigns/new?audience=leads" + (query ? "&" + query : "")}>
+            <Megaphone data-icon="inline-start" />Create campaign with {count} {leadLabel}
+          </Link>
+        </Button>
+      )}
+    </CardHeader>
+    <CardContent className="grid gap-4">
       <DirectoryFilters key={query + "&sort=" + sort} filters={filters} sort={sort}
         stages={data.stages} products={data.products} sources={data.sources} batches={data.batches} campaigns={data.attributed} />
       {data.records.length ? <DirectoryTable records={data.records} /> : <WorkspaceEmpty icon={<Inbox />}
@@ -49,12 +74,17 @@ async function LeadResults({ searchParams }: Props) {
         <span>Page {data.page} of {data.pageCount}</span>
         {data.page < data.pageCount && <Button asChild variant="outline"><Link href={pageLink(data.page + 1)}>Next</Link></Button>}
       </nav>}
-    </CardContent></Card>
-  </div>;
+    </CardContent>
+  </Card>;
 }
 
 export default function Leads(props: Props) {
-  return <><header className="page-heading"><h1 tabIndex={-1} data-page-path="/leads">Leads</h1>
-    <p>Find contacts, check outbound status and build a campaign audience.</p></header>
+  return <><header className="page-heading">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h1 tabIndex={-1} data-page-path="/leads">Leads</h1>
+      <Suspense fallback={null}><ImportContacts /></Suspense>
+    </div>
+    <p>Find contacts, check outbound status and build a campaign audience.</p>
+  </header>
     <Suspense fallback={<Loading />}><LeadResults {...props} /></Suspense></>;
 }
