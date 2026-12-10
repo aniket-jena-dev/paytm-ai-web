@@ -12,6 +12,8 @@ PAI can fetch `GET /v1/test-presets` with the server bearer token. A supporting 
 
 The response can also include a `voices` array of `{ id, label }` entries. PAI displays these beside the default and sends the selected ID in `agent.tts.voice`. Deploy the web update before enabling this field on the voice service.
 
+The optional `llmModels` array lists supported Gemini model IDs. The editor uses `llm.model` as the default and sends the chosen model in `agent.llm.model`. A service without the list still exposes its single configured model.
+
 ## Provision and connect
 
 1. PAI creates a test call with a UUID, workspace ownership and a frozen saved draft. PAI sends `POST /v1/test-sessions` to the service with the server bearer token and JSON `{ version: 1, callId, agent, eventUrl }`. The agent object contains `name`, `systemPrompt`, optional legacy `firstMessage`, `language`, `stt: { provider, model }`, `llm: { provider, model }`, and `tts: { provider, voice }`. System prompts support up to 1 MiB of UTF-8 text. When no first message is present, the agent waits for the operator to speak. Identifiers are service-owned presets. Accept only a configured PAI callback origin. Provision idempotently by callId.

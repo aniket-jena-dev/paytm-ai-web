@@ -62,7 +62,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
   const options = presets && {
     language: presets.languages,
     deepgramModel: [presets.stt.model],
-    geminiModel: [presets.llm.model],
+    geminiModel: presets.llmModels ?? [presets.llm.model],
     ttsProvider: [presets.tts.provider],
     voice: [presets.tts.voice, ...voiceLabels.keys()],
   };

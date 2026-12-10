@@ -27,6 +27,7 @@ export const voicePresets = z.strictObject({
   languages: z.array(agentConfig.shape.language).min(1).max(20),
   stt: agentConfig.shape.stt,
   llm: agentConfig.shape.llm,
+  llmModels: z.array(preset).min(1).max(20).optional(),
   tts: agentConfig.shape.tts,
   voices: z.array(z.strictObject({ id: preset, label: z.string().trim().min(1).max(100) })).max(30).optional(),
 });
