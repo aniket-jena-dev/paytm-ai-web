@@ -59,3 +59,9 @@ In **AI Agents → New agent**, choose **Start a Meera draft** for the separate 
 Meera uses casual, respectful Hinglish for Hindi turns. To use the latest template in a saved draft, upload the updated prompt file and save the draft before testing.
 
 In **AI Agents**, choose a UTF-8 `.txt` or Markdown file, review or copy the imported system prompt, and save the draft. The file can be up to 1 MiB, and another upload replaces it. The voice service uses the saved prompt snapshot. With `GCS_AGENT_PROMPTS_BUCKET` set, PAI also archives saved prompt text in the private Cloud Storage bucket using Application Default Credentials. This is a server-side upload with workspace-scoped immutable object names. Keep the bucket private and give the runtime identity `storage.objects.create` permission on that bucket. Local prompt import also works without a bucket.
+
+## Vercel deployment
+
+Import the frontend GitHub repository as a Next.js project with `main` as the production branch. In Vercel's **Production** environment, set `DATABASE_URL` to the migrated production PostgreSQL database, use a fresh server-only `BETTER_AUTH_SECRET`, and set `BETTER_AUTH_URL` to the canonical HTTPS production origin.
+
+Enable voice after the Cloud Run relay is configured. Set `VOICE_SERVICE_URL` to the voice service origin and set `VOICE_SERVICE_TOKEN` and `VOICE_WEBHOOK_SECRET` to their matching production Secret Manager values. The voice service's `PAI_ORIGIN` must equal `BETTER_AUTH_URL`. Set `GCS_AGENT_PROMPTS_BUCKET` only when the Vercel runtime has a Google identity with permission to write to that bucket.
