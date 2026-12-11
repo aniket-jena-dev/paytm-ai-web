@@ -118,6 +118,17 @@ export const invitation = pgTable("invitation", {
   createdAt: created(),
 }).enableRLS();
 
+export const invitationEmail = pgTable("invitation_email", {
+  id: id(),
+  invitationId: uuid("invitation_id").notNull().unique()
+    .references(() => invitation.id, { onDelete: "cascade" }),
+  workspaceName: text("workspace_name").notNull(),
+  queuedAt: timestamp("queued_at", { withTimezone: true }),
+  providerMessageId: text("provider_message_id"),
+  failedAt: timestamp("failed_at", { withTimezone: true }),
+  createdAt: created(),
+}).enableRLS();
+
 export const agents = pgTable(
   "agents",
   {

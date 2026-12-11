@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { auth } from "@/lib/auth";
-import { joinWorkspace, mutateWorkspace } from "./data";
+import { joinWorkspace, markInvitationEmailQueued, mutateWorkspace } from "./data";
+import { enqueueWorkspaceInviteEmail, isInviteEmailConfigured } from "./invite-email-queue";
 import { settingsCommand, type SettingsResult } from "./validation";
 
 export async function editWorkspace(input: unknown): Promise<SettingsResult> {
@@ -17,12 +18,20 @@ export async function editWorkspace(input: unknown): Promise<SettingsResult> {
   if (!access || command.organizationId !== access.organizationId) {
     return { error: "You do not have permission to change this workspace." };
   }
+  if (command.operation === "email" && !isInviteEmailConfigured()) return { error: "Invitation email is unavailable." };
 
   try {
     const outcome = await mutateWorkspace(access.user.id, command);
+    if (outcome.deliveryId) {
+      await enqueueWorkspaceInviteEmail(outcome.deliveryId, await headers());
+      await markInvitationEmailQueued(outcome.deliveryId);
+      revalidatePath("/members");
+      return { message: "Invitation email queued." };
+    }
     if (outcome.message) revalidatePath(command.operation === "rename" ? "/settings" : "/members");
     return outcome;
   } catch {
+    if (command.operation === "email") return { error: "Unable to queue the email. Try again or share the copy link privately." };
     return { error: "The workspace change could not be saved. Try again." };
   }
 }

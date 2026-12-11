@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TeamSettings } from "@/features/settings/forms";
 import { buildInvitationLink, readWorkspaceTeam } from "@/features/settings/data";
+import { isInviteEmailConfigured } from "@/features/settings/invite-email-queue";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { manageableRoles } from "@/lib/workspace-permissions";
 import Loading from "../loading";
@@ -21,9 +22,10 @@ async function MembersContent() {
         <p>Manage access and invitations for this workspace.</p>
       </header>
       <TeamSettings key={access.organizationId} organizationId={access.organizationId} userId={access.user.id}
-        role={access.role} members={members} invitations={invitations.filter((invite) => invite.role && roles.includes(invite.role))
+        role={access.role} members={members} emailEnabled={isInviteEmailConfigured()}
+        invitations={invitations.filter((invite) => invite.role && roles.includes(invite.role))
           .map((invite) => ({ id: invite.id, role: invite.role, email: invite.email,
-            expiry: expiryFormatter.format(invite.expiresAt), url: buildInvitationLink(invite.id) }))} />
+            expiry: expiryFormatter.format(invite.expiresAt), url: buildInvitationLink(invite.id), emailStatus: invite.emailStatus }))} />
     </div>
   );
 }

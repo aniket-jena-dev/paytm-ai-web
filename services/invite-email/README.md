@@ -1,0 +1,35 @@
+# PAI invitation email worker
+
+This worker deploys independently of the dashboard and voice service. An owner or admin creates a workspace invitation in Members, then chooses **Send email**. The dashboard queues an ID through Cloud Tasks. Cloud Tasks invokes the private worker with Google OIDC. The worker loads the recipient, role and one-time link from PAI, sends the branded HTML and plain-text email through Resend, and reports the provider result. A stable task name and Resend idempotency key protect retries.
+
+The email link carries its token in the URL fragment. Opening or scanning the link leaves the invitation pending. A same-origin confirmation POST consumes it. New users provide their name and choose a password for future sign-ins. Existing verified users can sign in directly. An existing unverified profile requires its normal password sign-in first. Revocation, expiry and acceptance are checked against the invite while holding the workspace lock.
+
+The worker stores no database credentials. Its token is only accepted by the invitation callback. Keep tracking disabled for the transactional sender so delivery does not rely on a tracking redirect.
+
+## Test sender
+
+Use `PAI <onboarding@resend.dev>` to test sending to the email address on the Resend account. Store a Resend sending key as a new version of `pai-invite-resend-api-key` in Secret Manager. Verify a domain before sending invitations to team members from an address on that domain.
+
+## Separate deployment
+
+Apply the dashboard migration and deploy the dashboard before enabling email. The app continues to support manual invitation links before email is enabled.
+
+1. Deploy this directory to a private Cloud Run service in the Cloud Tasks region. Use a dedicated runtime service account with access to the Resend key and the worker callback token only. Use `--no-allow-unauthenticated`.
+2. Use a separate service account as the Cloud Tasks OIDC caller. Grant it Cloud Run Invoker on this worker only. Allow the Cloud Tasks service agent to use that identity as described in the Cloud Tasks HTTP target documentation.
+3. Set a queue-level OIDC override using the dispatch account and the worker origin as audience. Pin the queue's URI to the worker host and `/internal/workspace-invitations`, with an `ALWAYS` override. Keep retries within 10 minutes. The worker accepts a delivery ID and ignores jobs for invitations that are expired, revoked, or already sent.
+4. Federate the Vercel production project's OIDC identity with Google Cloud. Restrict the provider to the exact Vercel project, team, and production environment using the token's subject claim. Grant that principal `roles/cloudtasks.enqueuer` only on this queue. PAI exchanges its Vercel token for a short-lived Google access token.
+5. Set the dashboard and worker variables below. Verify the worker's private health endpoint, resume the queue, then queue one synthetic invitation to the Resend account address.
+
+| Runtime | Variable | Value |
+| --- | --- | --- |
+| PAI | `INVITE_EMAIL_QUEUE` | `projects/PROJECT_ID/locations/REGION/queues/pai-workspace-invitations` |
+| PAI | `INVITE_EMAIL_WORKER_URL` | Private worker HTTPS origin, with no path or trailing slash |
+| PAI | `INVITE_EMAIL_GCP_AUDIENCE` | `//iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER` |
+| PAI and worker | `INVITE_EMAIL_CALLBACK_TOKEN` | Same dedicated random secret of at least 32 characters |
+| Worker | `PAI_ORIGIN` | Dashboard HTTPS origin |
+| Worker | `RESEND_API_KEY` | Secret Manager reference to the sending key |
+| Worker | `INVITE_EMAIL_FROM` | Resend-verified sender or the test sender above |
+
+The worker Dockerfile can be deployed from the dashboard repository root with `gcloud run deploy pai-invite-email --source services/invite-email`, using the private worker's service account and the environment and secret mappings above. Deploying the dashboard does not deploy this image.
+
+Run `node --test services/invite-email/server.test.mjs` for worker tests. To verify redemption, run the dashboard locally with a disposable migrated PostgreSQL database and run `node scripts/invite-email-smoke.mjs` with the same `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, and `INVITE_EMAIL_CALLBACK_TOKEN`. These tests use synthetic recipients and send no emails.

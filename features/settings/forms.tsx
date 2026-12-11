@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, UserPlus } from "lucide-react";
+import { Copy, Mail, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +66,8 @@ export function RenameWorkspace({ organizationId, name }: { organizationId: stri
 }
 
 type TeamMember = { id: string; userId: string; name: string; email: string; role: WorkspaceRole };
-type PendingInvite = { id: string; email: string; role: WorkspaceRole | null; expiry: string; url?: string };
+type PendingInvite = { id: string; email: string; role: WorkspaceRole | null; expiry: string; url?: string;
+  emailStatus: "sent" | "retry" | "queued" | "ready" };
 
 function RoleSelect({ id, name, initial, roles, pending }: {
   id?: string; name: string; initial: WorkspaceRole; roles: readonly WorkspaceRole[]; pending: boolean;
@@ -85,9 +86,10 @@ function RoleSelect({ id, name, initial, roles, pending }: {
   );
 }
 
-export function TeamSettings({ organizationId, userId, role, members, invitations }: {
+export function TeamSettings({ organizationId, userId, role, members, invitations, emailEnabled }: {
   organizationId: string; userId: string; role: WorkspaceRole;
   members: TeamMember[]; invitations: PendingInvite[];
+  emailEnabled: boolean;
 }) {
   const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
   const inviteInput = useRef<HTMLInputElement>(null);
@@ -197,12 +199,14 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
             <p className="text-sm text-muted-foreground">No pending invitations.</p>
           ) : (
             <ul className="divide-y">
-              {invitations.map(({ id, email, role: invitedRole, expiry, url }) => (
+              {invitations.map(({ id, email, role: invitedRole, expiry, url, emailStatus }) => (
                 <li className="grid gap-2 py-3 first:pt-0 last:pb-0" key={id}>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="break-all font-medium">{email}</p>
                     {invitedRole && <Badge variant="secondary">{roleLabels[invitedRole]}</Badge>}
                     <p className="text-sm text-muted-foreground">Expires {expiry}</p>
+                    {emailStatus === "queued" && <Badge variant="outline">Email queued</Badge>}
+                    {emailStatus === "sent" && <Badge variant="secondary">Sent to email provider</Badge>}
                   </div>
                   {url && (
                     <div className="flex flex-wrap gap-2">
@@ -211,6 +215,12 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
                       <Button type="button" variant="outline" onClick={() => void copyInvite(url)}>
                         <Copy data-icon="inline-start" /> Copy link
                       </Button>
+                      {emailEnabled && (emailStatus === "ready" || emailStatus === "retry") && (
+                        <Button type="button" variant="outline" disabled={pending}
+                          onClick={() => submit({ operation: "email", organizationId, invitationId: id })}>
+                          <Mail data-icon="inline-start" /> {emailStatus === "retry" ? "Retry email" : "Send email"}
+                        </Button>
+                      )}
                       <Button type="button" variant="ghost" disabled={pending}
                         onClick={() => submit({ operation: "revoke", organizationId, invitationId: id })}>Revoke</Button>
                     </div>
