@@ -20,7 +20,7 @@ export async function editWorkspace(input: unknown): Promise<SettingsResult> {
 
   try {
     const outcome = await mutateWorkspace(access.user.id, command);
-    if (outcome.message) revalidatePath("/settings");
+    if (outcome.message) revalidatePath(command.operation === "rename" ? "/settings" : "/members");
     return outcome;
   } catch {
     return { error: "The workspace change could not be saved. Try again." };

@@ -61,7 +61,7 @@ function gatherIce(peer: RTCPeerConnection, signal: AbortSignal) {
   });
 }
 
-export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: boolean }) {
+export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string; canRecord: boolean; disabled: boolean }) {
   const running = useRef<Attempt | null>(null);
   const output = useRef<HTMLAudioElement>(null);
   const [status, setStatus] = useState("Ready");
@@ -70,6 +70,7 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
   const [hasResult, setHasResult] = useState(false);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("");
+  const [capture, setCapture] = useState(false);
 
   useEffect(() => () => {
     if (running.current) stop(running.current, "ended");
@@ -123,7 +124,8 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
       setStatus("Starting voice session");
       const provision = await fetch(sessionsUrl, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ agentId, rehearsal: voiceRehearsal.safeParse(rehearsal).data }), signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ agentId, rehearsal: voiceRehearsal.safeParse(rehearsal).data, capture: canRecord && capture ? true : undefined }),
+        signal: AbortSignal.timeout(15_000),
       });
       if (!provision.ok) {
         const failure = await provision.json().catch(() => null);
@@ -194,6 +196,11 @@ export function BrowserTest({ agentId, disabled }: { agentId: string; disabled: 
           <option value="hindi_gold">Digital gold · Prefers Hindi</option>
         </select>
       </label>
+      {canRecord && <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={capture} disabled={active || disabled}
+          onChange={(event) => setCapture(event.target.checked)} />
+        <span>Save a recording and transcript for this test. Use synthetic information only.</span>
+      </label>}
       <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {/* This stream is a live call with no prerecorded audio. */}

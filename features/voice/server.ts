@@ -30,7 +30,7 @@ export function voiceService() {
 export async function getVoicePresets(service: NonNullable<ReturnType<typeof voiceService>>) {
   try {
     const response = await fetch(new URL("/v1/test-presets", service.url), {
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(1_500),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5_000),
       headers: { authorization: "Bearer " + service.token },
     });
     if (!response.ok) return undefined;

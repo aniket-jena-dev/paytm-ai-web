@@ -255,7 +255,8 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
               ? "Save your changes before testing." : "Connect your microphone to test the saved draft."}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <BrowserTest agentId={id} disabled={!serviceReady || pending || dirty || readingPrompt} />
+            <BrowserTest agentId={id} canRecord={presets?.recordings === true}
+              disabled={!serviceReady || pending || dirty || readingPrompt} />
             {serviceState === "unavailable" && <Button type="button" variant="link" className="justify-self-start px-0"
               onClick={() => router.refresh()}>Refresh voice service status</Button>}
           </CardContent>

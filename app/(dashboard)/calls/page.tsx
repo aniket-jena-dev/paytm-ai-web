@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { Phone } from "lucide-react";
 import { db } from "@/db";
 import { calls } from "@/db/schema";
 import { getWorkspaceAccess } from "@/lib/authorization";
+import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { simulatedCall } from "@/features/voice/call-records";
 import { isTerminal } from "@/features/voice/contract";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +19,7 @@ async function CallRecords() {
   const access = await getWorkspaceAccess();
   if (!access?.active) return <WorkspaceEmpty icon={<Phone />} title="Choose a workspace"
     description="Select a workspace to view its call history." />;
+  const canReadArtifacts = hasWorkspacePermission(access.active.role, "calls:artifacts");
   const recent = await db.select({
     id: calls.id, kind: calls.kind, status: calls.status, startedAt: calls.startedAt, endedAt: calls.endedAt,
     duration: calls.duration, outcome: calls.outcome, expiresAt: calls.testExpiresAt,
@@ -47,6 +50,7 @@ async function CallRecords() {
                 {date && <time dateTime={date.toISOString()} className="text-muted-foreground">{dateTime.format(date)}</time>}
                 {expired && call.status === "ending" && <p className="text-muted-foreground">The voice service has not confirmed the final result.</p>}
                 {call.outcome && <p className="break-words">{call.outcome}</p>}
+                {test && canReadArtifacts && <Link className="lead-link w-fit" href={"/calls/" + call.id}>View call details</Link>}
               </li>
             );
           })}

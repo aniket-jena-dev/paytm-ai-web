@@ -23,7 +23,7 @@ The optional `llmModels` array lists supported Gemini model IDs. The editor uses
 
 ## Lifecycle events
 
-Send JSON to the exact eventUrl from provision. Shape: `{ version: 1, id, callId, type, occurredAt, durationSeconds?, outcome? }`. IDs are UUIDs and remain unchanged on retries. The type is `connected`, `completed`, `failed`, or `cancelled`. Use ISO 8601 UTC for occurredAt, 0–600 seconds for durationSeconds, and a short non-sensitive outcome. Do not send audio, provider secrets, transcripts, or customer details in Phase 1.
+Send JSON to the exact eventUrl from provision. Shape: `{ version: 1, id, callId, type, occurredAt, durationSeconds?, outcome? }`. IDs are UUIDs and remain unchanged on retries. Lifecycle types are `connected`, `completed`, `failed`, and `cancelled`. Use ISO 8601 UTC for occurredAt, 0–600 seconds for durationSeconds, and a short non-sensitive outcome.
 
 Set `X-PAI-Timestamp` to current Unix seconds and `X-PAI-Signature` to `sha256=<lowercase hex>`, using HMAC-SHA256 over the bytes of `timestamp + "." + rawBody`. Re-sign retries with a fresh timestamp. PAI rejects over-five-minute skew, deduplicates by event ID, and prevents later events from replacing a terminal state. An acknowledged duplicate returns 200. The service should retry transient transport and 5xx errors, not other 4xx errors.
 
@@ -40,3 +40,11 @@ A fake service used by the local smoke check validates provisioning and signed s
 The dashboard may include a `rehearsal` field in session provisioning. Supported values are `digital_gold`, `digital_silver`, `mutual_funds`, `unknown`, and `hindi_gold`. Scenarios start the agent’s opening automatically and use fixed synthetic context. The dashboard sends no customer record or phone number. Omit the field for the original browser test behavior.
 
 The voice service advertises `en-hi` when its configured Deepgram model supports Nova-3 multilingual recognition. Pipecat uses Cartesia Sonic 3.6 over HTTPS for this preset and routes each response using its first spoken word. Write Hindi in Devanagari and begin Hinglish turns with a Devanagari word. Deploy the updated voice service before using the new preset or rehearsal controls in the dashboard.
+
+## Browser test recordings
+
+When a private bucket is configured with `GCS_CALL_RECORDINGS_BUCKET`, the voice service advertises `recordings: true`. PAI sends `capture: true` only for a browser test where the operator opted in. Keep these calls and transcripts synthetic.
+
+The service sends a separate signed `artifacts` event with the same event IDs and signature rules. It includes `recordingObjectKey` (`browser-tests/<call UUID>.wav`) and/or a `transcript` array of `{speaker, text, interrupted}` turns. Artifacts can arrive after the terminal event. PAI verifies the call's capture request, resolves the workspace from the stored call and saves the first available artifact of each kind. A recording upload failure can still leave a transcript.
+
+Recording playback is authorized against the active workspace and the call row before PAI streams the media from the authenticated voice service. The browser never receives service credentials or a public bucket URL. Deploy the updated dashboard before enabling the bucket in Cloud Run.

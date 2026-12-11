@@ -1,16 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canManageWorkspaceMember, hasWorkspacePermission, manageableRoles, workspacePermissions } from "../lib/workspace-permissions.ts";
+import { visibleWorkspaceNavigation } from "../lib/workspace-navigation.ts";
 
 test("read-only and operational roles get only their workspace grants", () => {
   assert.deepEqual(workspacePermissions.filter((permission) => hasWorkspacePermission("viewer", permission)), [
     "workspace:view",
   ]);
   assert.deepEqual(workspacePermissions.filter((permission) => hasWorkspacePermission("member", permission)), [
-    "workspace:view", "contacts:import", "campaigns:manage",
+    "workspace:view", "contacts:import", "campaigns:manage", "calls:artifacts",
   ]);
   for (const role of ["owner", "admin"]) {
     assert.ok(workspacePermissions.every((permission) => hasWorkspacePermission(role, permission)));
+  }
+});
+
+test("privileged destinations follow the active workspace role", () => {
+  const slugs = (role) => visibleWorkspaceNavigation(role).flatMap(({items}) => items.map(({slug}) => slug));
+  for (const role of ["owner", "admin"]) {
+    assert.ok(slugs(role).includes("members"));
+    assert.ok(slugs(role).includes("agents"));
+  }
+  for (const role of ["member", "viewer", undefined]) {
+    assert.ok(!slugs(role).includes("members"));
+    assert.ok(!slugs(role).includes("agents"));
+    assert.ok(slugs(role).includes("calls"));
   }
 });
 

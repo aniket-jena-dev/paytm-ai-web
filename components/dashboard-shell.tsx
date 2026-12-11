@@ -8,11 +8,12 @@ import { WorkspaceMenu, type Workspace } from "@/components/workspace-menu";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-export function DashboardShell({ children, name, workspaces, activeId, sidebarOpen }: {
+export function DashboardShell({ children, name, workspaces, activeId, role, sidebarOpen }: {
   children: React.ReactNode;
   name: string;
   workspaces: Workspace[];
   activeId?: string;
+  role?: string;
   sidebarOpen: boolean;
 }) {
   const path = usePathname();
@@ -49,7 +50,7 @@ export function DashboardShell({ children, name, workspaces, activeId, sidebarOp
     <TooltipProvider delayDuration={200}>
       <SidebarProvider defaultOpen={sidebarOpen} className="dashboard">
         <a href="#workspace-content" className="skip-link">Skip to content</a>
-        <AppSidebar />
+        <AppSidebar role={role} />
         <SidebarInset className="min-w-0" id="workspace-content" tabIndex={-1}>
           <header className="topbar">
             <SidebarTrigger className="mobile-tap" aria-label="Toggle navigation" />

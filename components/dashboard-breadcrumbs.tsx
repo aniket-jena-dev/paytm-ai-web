@@ -20,6 +20,7 @@ const routeLabels: Record<string, string> = {
 const detailLabels: Record<string, string> = {
   agents: "Agent details",
   campaigns: "Campaign details",
+  calls: "Call details",
   leads: "Lead details",
   settings: "Workspace settings",
 };

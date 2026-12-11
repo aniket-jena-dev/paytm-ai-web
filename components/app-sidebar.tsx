@@ -6,7 +6,7 @@ import {
   Activity, BarChart3, Bot, Cable, GitBranch, LayoutDashboard,
   Megaphone, MessageSquare, Phone, Settings, Users,
 } from "lucide-react";
-import { navigation } from "@/lib/workspace-navigation";
+import { visibleWorkspaceNavigation } from "@/lib/workspace-navigation";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
@@ -15,10 +15,10 @@ import {
 const icons = {
   overview: LayoutDashboard, leads: Users, conversations: MessageSquare, calls: Phone,
   campaigns: Megaphone, agents: Bot, workflows: GitBranch, analytics: BarChart3,
-  integrations: Cable, settings: Settings,
+  integrations: Cable, settings: Settings, members: Users,
 };
 
-export function AppSidebar() {
+export function AppSidebar({ role }: { role?: string }) {
   const [, section] = usePathname().split("/");
   const { setOpenMobile, closeMobileForNavigation } = useSidebar();
   function closeMobile(slug: string) {
@@ -43,8 +43,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main navigation">
-          {navigation.map(({ name, items }) => ({ name, items: items.filter(({ available }) => available) }))
-            .filter(({ items }) => items.length > 0).map(({ name, items }) => (
+          {visibleWorkspaceNavigation(role).map(({ name, items }) => (
             <SidebarGroup key={name}>
               <SidebarGroupLabel>{name}</SidebarGroupLabel>
               <SidebarGroupContent>

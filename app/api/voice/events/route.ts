@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, webhookEvents } from "@/db/schema";
-import { isTerminal, voiceEvent } from "@/features/voice/contract";
+import { captureRequested } from "@/features/voice/call-records";
+import { browserRecordingKey, isTerminal, voiceEvent } from "@/features/voice/contract";
 import { problem, readBody } from "@/features/voice/server";
 
 export async function POST(request: Request) {
@@ -22,12 +23,19 @@ export async function POST(request: Request) {
   const result = voiceEvent.safeParse(json);
   if (!result.success) return problem("Invalid voice event.", 400);
   const event = result.data;
+  if (event.type === "artifacts" && (
+    (!event.transcript && !event.recordingObjectKey) ||
+    (event.recordingObjectKey && event.recordingObjectKey !== browserRecordingKey(event.callId))
+  )) return problem("Invalid call artifacts.", 400);
   const at = new Date(event.occurredAt);
   if (at.getTime() > Date.now() + 300_000) return problem("Invalid event time.", 400);
 
   const processed = await db.transaction(async (tx) => {
     const where = and(eq(calls.id, event.callId), eq(calls.kind, "browser_test"));
-    const [call] = await tx.select().from(calls).where(where).for("update");
+    const [call] = await tx.select({
+      id: calls.id, organizationId: calls.organizationId, status: calls.status, startedAt: calls.startedAt,
+      transcript: calls.transcript, recordingObjectKey: calls.recordingObjectKey, captureRequested,
+    }).from(calls).where(where).for("update");
     if (!call) return false;
 
     const [receipt] = await tx.insert(webhookEvents).values({
@@ -36,7 +44,17 @@ export async function POST(request: Request) {
       status: "processed", processedAt: new Date(),
     }).onConflictDoNothing().returning({ id: webhookEvents.id });
 
-    if (!receipt || isTerminal(call.status)) return true;
+    if (!receipt) return true;
+    if (event.type === "artifacts") {
+      if (call.captureRequested) {
+        await tx.update(calls).set({
+          transcript: call.transcript ?? event.transcript,
+          recordingObjectKey: call.recordingObjectKey ?? event.recordingObjectKey,
+        }).where(where);
+      }
+      return true;
+    }
+    if (isTerminal(call.status)) return true;
     if (event.type === "connected") {
       if (call.status === "connecting") await tx.update(calls).set({ status: "connected", startedAt: at }).where(where);
     } else {

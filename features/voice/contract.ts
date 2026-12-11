@@ -30,6 +30,7 @@ export const voicePresets = z.strictObject({
   llmModels: z.array(preset).min(1).max(20).optional(),
   tts: agentConfig.shape.tts,
   voices: z.array(z.strictObject({ id: preset, label: z.string().trim().min(1).max(100) })).max(30).optional(),
+  recordings: z.boolean().optional(),
 });
 export type VoicePresets = z.infer<typeof voicePresets>;
 
@@ -45,13 +46,32 @@ export const voiceConnection = z.strictObject({
   })).max(8).optional(),
 });
 
-export const voiceEvent = z.strictObject({
+export const callTranscript = z.array(z.strictObject({
+  speaker: z.enum(["caller", "agent"]),
+  text: z.string().trim().min(1).max(1000),
+  interrupted: z.boolean(),
+})).min(1).max(120);
+
+const voiceEventBase = z.strictObject({
   version: z.literal(1), id: z.uuid(), callId: z.uuid(),
-  type: z.enum(["connected", "completed", "failed", "cancelled"]),
   occurredAt: z.iso.datetime(),
-  durationSeconds: z.number().int().min(0).max(600).optional(),
-  outcome: z.string().trim().max(300).optional(),
 });
 
+export const voiceEvent = z.discriminatedUnion("type", [
+  voiceEventBase.extend({
+    type: z.enum(["connected", "completed", "failed", "cancelled"]),
+    durationSeconds: z.number().int().min(0).max(600).optional(),
+    outcome: z.string().trim().max(300).optional(),
+  }),
+  voiceEventBase.extend({
+    type: z.literal("artifacts"),
+    transcript: callTranscript.optional(),
+    recordingObjectKey: z.string().max(80).optional(),
+  }),
+]);
+
+export function browserRecordingKey(callId: string) {
+  return `browser-tests/${callId}.wav`;
+}
 export const terminalStatuses = ["completed", "failed", "cancelled"] as const;
 export const isTerminal = (status: string) => terminalStatuses.some((value) => value === status);

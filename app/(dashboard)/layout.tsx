@@ -10,7 +10,7 @@ async function AuthenticatedLayout({ children }: { children: React.ReactNode }) 
   if (!access) redirect("/login");
 
   return (
-    <DashboardShell name={access.user.name} activeId={access.active?.id}
+    <DashboardShell name={access.user.name} activeId={access.active?.id} role={access.active?.role}
       sidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}
       workspaces={access.memberships.map(({ id, name }) => ({ id, name }))}>
       {children}

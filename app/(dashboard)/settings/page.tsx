@@ -4,10 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
-import { buildInvitationLink, readWorkspaceSettings } from "@/features/settings/data";
-import { RenameWorkspace, TeamSettings } from "@/features/settings/forms";
+import { readWorkspaceSettings } from "@/features/settings/data";
+import { RenameWorkspace } from "@/features/settings/forms";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
-import { hasWorkspacePermission, manageableRoles, roleLabels, workspaceRoles, type WorkspacePermission } from "@/lib/workspace-permissions";
+import { hasWorkspacePermission, roleLabels, workspaceRoles, type WorkspacePermission } from "@/lib/workspace-permissions";
 import Loading from "../loading";
 
 const permissionRows = [
@@ -15,23 +15,20 @@ const permissionRows = [
   ["Import contacts", "contacts:import"],
   ["Manage campaign drafts", "campaigns:manage"],
   ["Manage and test voice agents", "voice:manage"],
+  ["Play recordings and read transcripts", "calls:artifacts"],
   ["Change workspace settings", "workspace:manage"],
   ["Manage team access", "team:manage"],
 ] as const satisfies readonly [string, WorkspacePermission][];
-
-const expiryFormatter = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 async function SettingsContent() {
   const access = await getAuthorizedWorkspace("workspace:view");
   if (!access) return <WorkspaceEmpty icon={<Settings2 />} title="Choose a workspace"
     description="Select a workspace to view settings and your access." />;
 
-  const canManageTeam = hasWorkspacePermission(access.role, "team:manage");
-  const { workspace, members, invitations } = await readWorkspaceSettings(access.organizationId, canManageTeam);
+  const workspace = await readWorkspaceSettings(access.organizationId);
   if (!workspace) return <WorkspaceEmpty icon={<Settings2 />} title="Workspace unavailable"
     description="Switch to another workspace to continue." />;
 
-  const roles = manageableRoles(access.role);
   return (
     <div className="grid gap-4">
       <Card>
@@ -51,13 +48,6 @@ async function SettingsContent() {
           </dl>
         </CardContent>
       </Card>
-      {canManageTeam && (
-        <TeamSettings key={access.organizationId} organizationId={access.organizationId} userId={access.user.id}
-          role={access.role} members={members} invitations={invitations.map((invite) => ({
-            id: invite.id, role: invite.role, email: invite.email, expiry: expiryFormatter.format(invite.expiresAt),
-            url: invite.role && roles.includes(invite.role) ? buildInvitationLink(invite.id) : undefined,
-          }))} />
-      )}
       <Card>
         <CardHeader>
           <CardTitle><h2>Role permissions</h2></CardTitle>
@@ -93,7 +83,7 @@ export default function SettingsPage() {
     <>
       <header className="page-heading">
         <h1 tabIndex={-1} data-page-path="/settings">Settings</h1>
-        <p>Manage workspace details, invitations, and access.</p>
+        <p>View workspace details and role permissions.</p>
       </header>
       <Suspense fallback={<Loading />}><SettingsContent /></Suspense>
     </>

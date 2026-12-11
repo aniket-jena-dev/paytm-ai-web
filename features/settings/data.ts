@@ -23,10 +23,14 @@ function validInvitationToken(token: string) {
   return timingSafeEqual(Buffer.from(signature), Buffer.from(inviteSignature(id))) ? id : null;
 }
 
-export async function readWorkspaceSettings(organizationId: string, includeTeam: boolean) {
+export async function readWorkspaceSettings(organizationId: string) {
   const [workspace] = await db.select({ name: organization.name, slug: organization.slug })
     .from(organization).where(eq(organization.id, organizationId));
-  const [members, invitations] = includeTeam ? await Promise.all([
+  return workspace;
+}
+
+export async function readWorkspaceTeam(organizationId: string) {
+  const [members, invitations] = await Promise.all([
     db.select({ id: member.id, userId: member.userId, role: member.role, name: user.name, email: user.email })
       .from(member).innerJoin(user, eq(member.userId, user.id)).where(eq(member.organizationId, organizationId))
       .orderBy(asc(user.name)).limit(100),
@@ -34,8 +38,8 @@ export async function readWorkspaceSettings(organizationId: string, includeTeam:
       .from(invitation).where(and(eq(invitation.organizationId, organizationId),
         eq(invitation.status, "pending"), gt(invitation.expiresAt, new Date())))
       .orderBy(desc(invitation.expiresAt)).limit(100),
-  ]) : [[], []];
-  return { workspace, members, invitations };
+  ]);
+  return { members, invitations };
 }
 
 export function buildInvitationLink(id: string) {
