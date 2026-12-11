@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { readCallArtifacts } from "@/features/voice/call-records";
 import { browserRecordingKey, callTranscript } from "@/features/voice/contract";
+import { RecordingPlayer } from "@/features/voice/recording-player";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import Loading from "../../loading";
 
@@ -32,7 +33,7 @@ async function CallContent({ params }: Props) {
       <Card>
         <CardHeader><CardTitle><h2>Recording</h2></CardTitle></CardHeader>
         <CardContent>
-          {recorded ? <audio src={`/api/voice/recordings/${call.id}`} controls preload="none" aria-label="Test call recording" className="w-full" />
+          {recorded ? <RecordingPlayer src={`/api/voice/recordings/${call.id}`} />
             : <p className="text-muted-foreground">{unavailable}</p>}
         </CardContent>
       </Card>

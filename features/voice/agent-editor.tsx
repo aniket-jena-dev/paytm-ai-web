@@ -29,6 +29,7 @@ const presetLabels = new Map([
   ["en-US", "English (US)"],
   ["hi-IN", "Hindi (India)"],
   ["cartesia", "Cartesia"],
+  ["deepgram", "Deepgram Flux"],
   ["default", "Default voice"],
 ]);
 
@@ -57,15 +58,28 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
     ttsProvider: initial?.tts?.provider ?? presets?.tts.provider,
     voice: initial?.tts?.voice ?? presets?.tts.voice,
   };
+  const [ttsProvider, setTtsProvider] = useState(defaults.ttsProvider);
+  const [ttsVoice, setTtsVoice] = useState(defaults.voice);
 
-  const voiceLabels = new Map(presets?.voices?.map(({ id, label }) => [id, label]));
+  const providerOptions = presets?.ttsProviders ?? [];
+  const selectedProvider = providerOptions.find((provider) => provider.id === ttsProvider);
+  const voiceLabels = new Map((selectedProvider?.voices ?? presets?.voices)?.map(({ id, label }) => [id, label]));
   const options = presets && {
     language: presets.languages,
     deepgramModel: [presets.stt.model],
     geminiModel: presets.llmModels ?? [presets.llm.model],
-    ttsProvider: [presets.tts.provider],
-    voice: [presets.tts.voice, ...voiceLabels.keys()],
+    ttsProvider: [presets.tts.provider, ...providerOptions.map(({ id }) => id)],
+    voice: [selectedProvider?.defaultVoice ?? presets.tts.voice, ...voiceLabels.keys()],
   };
+
+  function changePreset(name: (typeof presetFields)[number][0], value: string) {
+    setDirty(true);
+    if (name === "ttsProvider") {
+      setTtsProvider(value);
+      setTtsVoice(providerOptions.find(({id}) => id === value)?.defaultVoice ?? presets?.tts.voice);
+    }
+    if (name === "voice") setTtsVoice(value);
+  }
 
   async function send(command: object) {
     setPending(true);
@@ -166,19 +180,22 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
               <FieldSet className="gap-2">
                 <FieldLegend className="mb-0">Voice presets</FieldLegend>
                 <FieldDescription>{options
-                  ? "The default voice uses the voice service’s configured Cartesia voice."
+                  ? ttsProvider === "deepgram" ? "Deepgram uses separate voices for Hindi and English. The first voice in each pair speaks Hindi."
+                    : "Choose the voice service’s Cartesia default or a named voice."
                   : "Live presets are unavailable. Enter values supported by your voice service."}</FieldDescription>
                 <FieldGroup className="grid gap-4 sm:grid-cols-2">
                   {presetFields.map(([name, label, maxLength]) => {
                     const available = options?.[name];
-                    const saved = defaults[name];
+                    const controlled = name === "ttsProvider" ? ttsProvider : name === "voice" ? ttsVoice : undefined;
+                    const saved = name === "ttsProvider" || name === "voice" ? controlled : defaults[name];
                     const choices = [...new Set([...(available ?? []), ...(saved ? [saved] : [])])];
 
                     return (
                       <Field key={name}>
                         <FieldLabel htmlFor={name}>{label}</FieldLabel>
                         {available ? (
-                          <Select name={name} defaultValue={saved} onValueChange={() => setDirty(true)}
+                          <Select name={name} value={controlled} defaultValue={controlled === undefined ? saved : undefined}
+                            onValueChange={(value) => changePreset(name, value)}
                             required disabled={pending}>
                             <SelectTrigger id={name} className="w-full">
                               <SelectValue placeholder="Choose a preset" />
@@ -187,7 +204,8 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
                               <SelectGroup>
                                 {choices.map((choice) => (
                                   <SelectItem key={choice} value={choice}>
-                                    {(name === "voice" ? voiceLabels.get(choice) : undefined)
+                                    {(name === "voice" ? voiceLabels.get(choice) : name === "ttsProvider"
+                                      ? providerOptions.find(({ id }) => id === choice)?.label : undefined)
                                       ?? presetLabels.get(choice) ?? choice}{!available.includes(choice) && " (saved)"}
                                   </SelectItem>
                                 ))}

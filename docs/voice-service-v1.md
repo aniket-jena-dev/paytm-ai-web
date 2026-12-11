@@ -14,6 +14,8 @@ The response can also include a `voices` array of `{ id, label }` entries. PAI d
 
 The optional `llmModels` array lists supported Gemini model IDs. The editor uses `llm.model` as the default and sends the chosen model in `agent.llm.model`. A service without the list still exposes its single configured model.
 
+The optional `ttsProviders` array advertises additional providers with `{id, label, defaultVoice, voices}`; the default `tts` and `voices` fields retain their existing meaning. A Deepgram Flux preset names a pair of Hindi and English models. The voice service selects the model for each turn and uses its existing Deepgram credentials. The browser and PAI never receive those credentials.
+
 ## Provision and connect
 
 1. PAI creates a test call with a UUID, workspace ownership and a frozen saved draft. PAI sends `POST /v1/test-sessions` to the service with the server bearer token and JSON `{ version: 1, callId, agent, eventUrl }`. The agent object contains `name`, `systemPrompt`, optional legacy `firstMessage`, `language`, `stt: { provider, model }`, `llm: { provider, model }`, and `tts: { provider, voice }`. System prompts support up to 1 MiB of UTF-8 text. When no first message is present, the agent waits for the operator to speak. Identifiers are service-owned presets. Accept only a configured PAI callback origin. Provision idempotently by callId.

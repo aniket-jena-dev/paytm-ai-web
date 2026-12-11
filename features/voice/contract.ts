@@ -30,6 +30,10 @@ export const voicePresets = z.strictObject({
   llmModels: z.array(preset).min(1).max(20).optional(),
   tts: agentConfig.shape.tts,
   voices: z.array(z.strictObject({ id: preset, label: z.string().trim().min(1).max(100) })).max(30).optional(),
+  ttsProviders: z.array(z.strictObject({
+    id: preset, label: z.string().trim().min(1).max(100), defaultVoice: preset,
+    voices: z.array(z.strictObject({ id: preset, label: z.string().trim().min(1).max(100) })).min(1).max(30),
+  })).max(10).optional(),
   recordings: z.boolean().optional(),
 });
 export type VoicePresets = z.infer<typeof voicePresets>;
