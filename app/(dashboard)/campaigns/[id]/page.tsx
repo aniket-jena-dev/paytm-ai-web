@@ -17,6 +17,8 @@ import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { dryRunProgress, listDryRunResults } from "@/features/campaigns/controls";
 import { RunPanel } from "@/features/campaigns/run-panel";
 import { PhoneSimulation } from "@/features/campaigns/phone-simulation";
+import { twilioConfig } from "@/features/campaigns/twilio";
+import { IvrTest } from "@/features/campaigns/ivr-test";
 import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { readAudienceFilters, voiceLabels, type QueryParams, type AudienceFilters } from "@/features/leads/filters";
 import Loading from "../../loading";
@@ -45,6 +47,7 @@ async function CampaignDetails({ params, searchParams }: Props) {
   const campaign = await getCampaign(workspace.organizationId, id);
   if (!campaign) notFound();
   const [manager, progress] = await Promise.all([getAuthorizedWorkspace("campaigns:manage"), dryRunProgress(workspace.organizationId, id)]);
+  const test = twilioConfig();
 
   return (
     <>
@@ -84,6 +87,9 @@ async function CampaignDetails({ params, searchParams }: Props) {
         </Card>
         <RunPanel id={campaign.id} version={campaign.controlVersion} status={campaign.status} startsAt={campaign.startsAt?.toISOString() ?? null}
           endsAt={campaign.endsAt?.toISOString() ?? null} manager={!!manager} progress={progress} hasRevision={!!campaign.agentRevisionId} />
+        {test && test.TWILIO_TEST_OPERATOR_ID === manager?.user.id && test.TWILIO_TEST_CAMPAIGN_ID === id &&
+          hasWorkspacePermission(manager.role, "voice:manage") && campaign.status === "preview_completed" &&
+          <IvrTest campaignId={id} suffix={test.TWILIO_TEST_TO.slice(-4)} />}
         <Suspense fallback={<Loading />}>
           {campaign.status.startsWith("preview_") ? <SavedAudience organizationId={workspace.organizationId} campaign={campaign}
             canSimulate={hasWorkspacePermission(manager?.role, "voice:manage")} /> : <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />}

@@ -56,7 +56,7 @@ export function Timeline({ id, history, filter, operator, artifacts, canShare }:
           <span className="grid size-8 place-items-center rounded-full bg-secondary text-secondary-foreground"><Icon weight="duotone" size={17} aria-hidden="true" /></span>
           <div className="grid gap-1.5 pt-1 [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-center justify-between gap-1">
-              <h3 className="font-semibold">{call ? (call.simulated ? "Simulated call" : call.direction === "inbound" ? "Inbound call" : "Outbound call") : labels[event.kind]}</h3>
+              <h3 className="font-semibold">{call ? (call.type === "ivr_test" ? "IVR test" : call.simulated ? "Simulated call" : call.direction === "inbound" ? "Inbound call" : "Outbound call") : labels[event.kind]}</h3>
               {event.date && <time className="text-xs text-muted-foreground" dateTime={event.date.toISOString()}>{workspaceTime.format(event.date)} IST</time>}
             </div>
             {"actor" in event && event.actor && <p className="text-xs text-muted-foreground">{event.actor}</p>}

@@ -15,8 +15,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import Loading from "../loading";
 
-const kinds: Record<string, string> = { test: "Browser test", simulation: "Phone simulation", sample: "Sample call", production: "Production" };
+const kinds: Record<string, string> = { test: "Browser test", simulation: "Phone simulation", ivr: "IVR test", sample: "Sample call", production: "Production" };
 const statuses = {
+  unknown: "Unconfirmed",
   completed: "Completed", failed: "Failed", cancelled: "Cancelled", connecting: "Connecting",
   connected: "Connected", ending: "Ending", Expired: "Expired", "Result unavailable": "Result unavailable",
 };
