@@ -72,7 +72,7 @@ export function createInviteEmailServer(config, requestFetch = fetch) {
 
   return createServer(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
-    if (request.method === "GET" && request.url === "/healthz") {
+    if (request.method === "GET" && request.url === "/internal/health") {
       response.writeHead(204).end();
       return;
     }

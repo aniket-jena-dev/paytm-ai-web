@@ -1,6 +1,7 @@
 import "server-only";
 
-import { z } from "zod";
+import { getVercelOidcToken } from "@vercel/oidc";
+import { GoogleAuth, IdentityPoolClient } from "google-auth-library";
 
 const queuePath = /^projects\/[a-z0-9-]+\/locations\/[a-z0-9-]+\/queues\/[a-zA-Z0-9_-]+$/;
 const federationAudience = /^\/\/iam\.googleapis\.com\/projects\/\d+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+$/;
@@ -8,33 +9,40 @@ const cloudRunOrigin = /^https:\/\/[a-z0-9.-]+\.run\.app$/;
 
 function emailQueue() {
   const { INVITE_EMAIL_QUEUE: queue, INVITE_EMAIL_WORKER_URL: worker, INVITE_EMAIL_GCP_AUDIENCE: audience } = process.env;
-  if (!queue || !queuePath.test(queue) || !worker || !cloudRunOrigin.test(worker) || !audience || !federationAudience.test(audience) ||
-    (process.env.INVITE_EMAIL_CALLBACK_TOKEN?.length ?? 0) < 32) return null;
+  if (!queue || !queuePath.test(queue) || !worker || !cloudRunOrigin.test(worker)) return null;
+  if (process.env.NODE_ENV === "development" && !process.env.VERCEL &&
+      process.env.INVITE_EMAIL_LOCAL_ADC === "enabled" &&
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(process.env.BETTER_AUTH_URL ?? "")) {
+    // The private worker calls the deployed dashboard, even when a developer queues a job.
+    return { queue, worker, audience: null };
+  }
+  if (!audience || !federationAudience.test(audience) || (process.env.INVITE_EMAIL_CALLBACK_TOKEN?.length ?? 0) < 32) return null;
   return { queue, worker, audience };
 }
 
 export const isInviteEmailConfigured = () => emailQueue() !== null;
 
-export async function enqueueWorkspaceInviteEmail(id: string, requestHeaders: Headers) {
-  const config = emailQueue();
-  const identityToken = requestHeaders.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
-  if (!config || !identityToken) throw new Error("Invite email queue is unavailable");
-
-  const exchange = await fetch("https://sts.googleapis.com/v1/token", {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
-    body: new URLSearchParams({
-      audience: config.audience, grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-      requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
-      scope: "https://www.googleapis.com/auth/cloud-platform",
-      subject_token_type: "urn:ietf:params:oauth:token-type:jwt", subject_token: identityToken,
-    }),
+async function queueAccessToken(audience: string | null) {
+  const scopes = ["https://www.googleapis.com/auth/cloud-platform"];
+  if (!audience) return new GoogleAuth({ scopes }).getAccessToken();
+  const client = new IdentityPoolClient({
+    type: "external_account", audience, scopes,
+    subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+    token_url: "https://sts.googleapis.com/v1/token",
+    subject_token_supplier: { getSubjectToken: () => getVercelOidcToken() },
   });
-  if (!exchange.ok) throw new Error("Invite email queue authentication failed");
-  const { access_token } = z.object({ access_token: z.string().min(1) }).parse(await exchange.json());
+  return (await client.getAccessToken()).token;
+}
+
+export async function enqueueWorkspaceInviteEmail(id: string) {
+  const config = emailQueue();
+  if (!config) throw new Error("Invite email queue is unavailable");
+  const accessToken = await queueAccessToken(config.audience);
+  if (!accessToken) throw new Error("Invite email queue authentication failed");
 
   const response = await fetch(`https://cloudtasks.googleapis.com/v2/${config.queue}/tasks`, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
-    headers: { authorization: `Bearer ${access_token}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
     body: JSON.stringify({ task: {
       name: `${config.queue}/tasks/invite-${id}`,
       dispatchDeadline: "30s",

@@ -12,13 +12,15 @@ Use `PAI <onboarding@resend.dev>` to test sending to the email address on the Re
 
 ## Separate deployment
 
+For local testing against the deployed database, set `INVITE_EMAIL_LOCAL_ADC=enabled`, `INVITE_EMAIL_QUEUE` and `INVITE_EMAIL_WORKER_URL` in the ignored dashboard `.env.local`. Run Next in development with a localhost origin and Google Application Default Credentials authorized to enqueue on that queue. The worker resolves the delivery ID against the deployed database and generates a deployed link. This sends real email when you choose Send email. Leave this disabled for disposable databases. Local development needs neither the Resend key nor the production callback secret.
+
 Apply the dashboard migration and deploy the dashboard before enabling email. The app continues to support manual invitation links before email is enabled.
 
 1. Deploy this directory to a private Cloud Run service in the Cloud Tasks region. Use a dedicated runtime service account with access to the Resend key and the worker callback token only. Use `--no-allow-unauthenticated`.
 2. Use a separate service account as the Cloud Tasks OIDC caller. Grant it Cloud Run Invoker on this worker only. Allow the Cloud Tasks service agent to use that identity as described in the Cloud Tasks HTTP target documentation.
 3. Set a queue-level OIDC override using the dispatch account and the worker origin as audience. Pin the queue's URI to the worker host and `/internal/workspace-invitations`, with an `ALWAYS` override. Keep retries within 10 minutes. The worker accepts a delivery ID and ignores jobs for invitations that are expired, revoked, or already sent.
 4. Federate the Vercel production project's OIDC identity with Google Cloud. Restrict the provider to the exact Vercel project, team, and production environment using the token's subject claim. Grant that principal `roles/cloudtasks.enqueuer` only on this queue. PAI exchanges its Vercel token for a short-lived Google access token.
-5. Set the dashboard and worker variables below. Verify the worker's private health endpoint, resume the queue, then queue one synthetic invitation to the Resend account address.
+5. Set the dashboard and worker variables below. Verify authenticated GET `/internal/health` returns 204 and anonymous requests are denied, resume the queue, then queue one synthetic invitation to the Resend account address.
 
 | Runtime | Variable | Value |
 | --- | --- | --- |

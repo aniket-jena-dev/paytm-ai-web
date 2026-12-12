@@ -23,7 +23,7 @@ export async function editWorkspace(input: unknown): Promise<SettingsResult> {
   try {
     const outcome = await mutateWorkspace(access.user.id, command);
     if (outcome.deliveryId) {
-      await enqueueWorkspaceInviteEmail(outcome.deliveryId, await headers());
+      await enqueueWorkspaceInviteEmail(outcome.deliveryId);
       await markInvitationEmailQueued(outcome.deliveryId);
       revalidatePath("/members");
       return { message: "Invitation email queued." };
