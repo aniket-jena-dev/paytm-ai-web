@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { campaignPreviewLeads, campaigns, contactImports, leads } from "@/db/schema";
+import { calls, campaignPreviewLeads, campaigns, contactImports, leads } from "@/db/schema";
 import { getWorkspaceAccess } from "@/lib/authorization";
 
 import { leadScope, voiceEligibility } from "./audience";
@@ -69,9 +69,11 @@ export async function getLead(id: string) {
   }).from(leads).leftJoin(campaigns, and(eq(campaigns.organizationId, access.active.id), eq(campaigns.id, leads.campaignId)))
     .where(and(eq(leads.organizationId, access.active.id), eq(leads.id, id), isNull(leads.deletedAt)));
   if (!lead) return null;
-  const runs = await db.select({ id: campaigns.id, name: campaigns.name, result: campaignPreviewLeads.result })
+  const runs = await db.select({ id: campaigns.id, name: campaigns.name, result: campaignPreviewLeads.result, simulation: calls.outcome })
     .from(campaignPreviewLeads).innerJoin(campaigns, and(eq(campaigns.organizationId, access.active.id),
-      eq(campaigns.id, campaignPreviewLeads.campaignId))).where(and(eq(campaignPreviewLeads.organizationId, access.active.id),
+      eq(campaigns.id, campaignPreviewLeads.campaignId)))
+    .leftJoin(calls, and(eq(calls.organizationId, access.active.id), eq(calls.campaignId, campaigns.id),
+      eq(calls.kind, "phone_test"), eq(calls.leadId, id))).where(and(eq(campaignPreviewLeads.organizationId, access.active.id),
       eq(campaignPreviewLeads.leadId, id))).orderBy(desc(campaigns.createdAt));
   return { ...lead, runs };
 }

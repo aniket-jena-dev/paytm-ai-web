@@ -18,6 +18,7 @@ const callStatus = sql<string>`case when ${calls.kind} = 'browser_test'
 export async function listCalls(organizationId: string, page: number,
   filters: { q: string; kind: string; status: string; agent: string }, artifacts: boolean) {
   const kind = sql<string>`case when ${calls.kind} = 'browser_test' then 'test'
+    when ${calls.kind} = 'phone_test' then 'simulation'
     when ${simulatedCall} then 'sample' else 'production' end`;
   const name = sql<string | null>`coalesce(${snapshotName}, ${agents.name})`;
   return db.select({

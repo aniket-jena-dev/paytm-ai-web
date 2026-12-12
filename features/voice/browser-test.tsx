@@ -1,8 +1,12 @@
 "use client";
 
+import { ChoiceSelect } from "@/components/choice-select";
+import { Field, FieldLabel } from "@/components/ui/field";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { MicrophoneIcon as Mic } from "@phosphor-icons/react/dist/ssr/Microphone";
+import { MicrophoneSlashIcon as MicOff } from "@phosphor-icons/react/dist/ssr/MicrophoneSlash";
+import { PhoneDisconnectIcon as PhoneOff } from "@phosphor-icons/react/dist/ssr/PhoneDisconnect";
 import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -61,7 +65,7 @@ function gatherIce(peer: RTCPeerConnection, signal: AbortSignal) {
   });
 }
 
-export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string; canRecord: boolean; disabled: boolean }) {
+export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string; canRecord?: boolean; disabled: boolean }) {
   const running = useRef<Attempt | null>(null);
   const output = useRef<HTMLAudioElement>(null);
   const [status, setStatus] = useState("Ready");
@@ -191,30 +195,26 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
 
   return (
     <div className="grid gap-3">
-      <label className="grid gap-1.5 text-sm font-medium">
-        Synthetic lead for rehearsal
-        <select value={rehearsal} onChange={(event) => setRehearsal(event.target.value)} disabled={active || disabled}
-          className="h-11 w-full max-w-sm rounded-lg border border-control bg-card px-3">
-          <option value="">Open conversation</option>
-          <option value="digital_gold">Digital gold interest</option>
-          <option value="digital_silver">Digital silver interest</option>
-          <option value="mutual_funds">Mutual fund interest</option>
-          <option value="unknown">No recorded interest</option>
-          <option value="hindi_gold">Digital gold · Prefers Hindi</option>
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Save with this test
-        <select className="h-11 w-full min-w-0 max-w-sm rounded-lg border border-control bg-card px-3"
-          value={capture} disabled={active || disabled} onChange={(event) => setCapture(event.target.value)}>
-          <option value="off">Call details only</option>
-          <option value="text">Transcript only</option>
-          {canRecord && <option value="both">Recording and transcript</option>}
-        </select>
-      </label>
+      <Field>
+        <FieldLabel htmlFor="rehearsal">Synthetic lead for rehearsal</FieldLabel>
+        <ChoiceSelect id="rehearsal" value={rehearsal} onValueChange={setRehearsal} disabled={active || disabled}
+          className="min-h-11 w-full min-w-0" options={[
+            ["", "Open conversation"], ["digital_gold", "Digital gold interest"], ["digital_silver", "Digital silver interest"],
+            ["mutual_funds", "Mutual fund interest"], ["unknown", "No recorded interest"], ["hindi_gold", "Digital gold · Prefers Hindi"],
+          ]} />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="capture">Save with this test</FieldLabel>
+        <ChoiceSelect id="capture" className="min-h-11 w-full min-w-0" value={capture}
+          disabled={active || disabled} onValueChange={setCapture} options={[
+            ["off", "Call details only"], ["text", "Transcript only"],
+            ...(canRecord ? [["both", "Recording and transcript"]] : []),
+          ]} />
+      </Field>
       <p className="text-xs text-muted-foreground">
         {canRecord ? "Use synthetic information only. Workspace members with call access can review saved tests."
-          : "Audio storage is unavailable. Use synthetic information only."}
+          : canRecord === undefined ? "Could not check recording availability. Refresh when the voice service is online."
+          : "This voice service has no audio storage configured. You can still save a transcript."}
       </p>
       <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -232,17 +232,17 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
             for (const track of tracks) track.enabled = muted;
             setMuted(!muted);
           }}>
-            {muted ? <MicOff data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
+            {muted ? <MicOff weight="duotone" aria-hidden="true" data-icon="inline-start" /> : <Mic weight="duotone" aria-hidden="true" data-icon="inline-start" />}
             {muted ? "Unmute" : "Mute"}
           </Button>
         )}
         {active ? (
           <Button type="button" variant="outline" onClick={() => { if (running.current) finish(running.current); }}>
-            <PhoneOff data-icon="inline-start" /> End test
+            <PhoneOff weight="duotone" aria-hidden="true" data-icon="inline-start" /> End test
           </Button>
         ) : (
           <Button type="button" disabled={disabled} onClick={start}>
-            <Mic data-icon="inline-start" /> Test saved agent
+            <Mic weight="duotone" aria-hidden="true" data-icon="inline-start" /> Test saved agent
           </Button>
         )}
         {active && status !== "Connected" && <Spinner aria-hidden="true" />}

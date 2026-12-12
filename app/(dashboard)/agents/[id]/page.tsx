@@ -3,7 +3,7 @@ import { join } from "node:path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +37,7 @@ async function Editor({ params, searchParams }: Props) {
     <div className="grid gap-4">
       <header className="page-heading">
         <Button asChild size="sm" variant="outline" className="mb-3">
-          <Link href="/agents"><ArrowLeft data-icon="inline-start" /> Back to agents</Link>
+          <Link href="/agents"><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to agents</Link>
         </Button>
         <h1 tabIndex={-1} data-page-path={"/agents/" + id}>{agent?.name ?? "New agent"}</h1>
         {id === "new" && !meera && <Button asChild variant="outline" className="mt-3">

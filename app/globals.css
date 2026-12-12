@@ -205,6 +205,12 @@
 .page-heading h1:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; width: fit-content; }
 .dashboard [data-sidebar="menu-button"][aria-disabled="true"] { opacity: 0.64; }
 .workspace-trigger-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-slot="select-trigger"] [data-slot="select-value"] { display: block; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="select-content"], [data-slot="dropdown-menu-content"] { border-radius: var(--radius-xl); max-width: calc(100vw - 1rem); }
+[data-slot="select-item"], [data-slot="dropdown-menu-item"] { border-radius: var(--radius-md); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="select-item"][data-highlighted], [data-slot="dropdown-menu-item"][data-highlighted] { background: transparent; }
+}
 
 .theme-sun { display: none; }
 :root[data-theme="dark"] .theme-moon { display: none; }

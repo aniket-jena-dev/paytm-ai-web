@@ -14,6 +14,8 @@ The response can also include a `voices` array of `{ id, label }` entries. PAI d
 
 The optional `llmModels` array lists supported Gemini model IDs. The editor uses `llm.model` as the default and sends the chosen model in `agent.llm.model`. A service without the list still exposes its single configured model.
 
+The service can advertise `gemini` (Flash-Lite TTS with the service API key) and `google` (Chirp 3 HD with Application Default Credentials). Each accepts Kore, Aoede, Leda, Zephyr, Charon and Puck. The service selects the speech locale for bilingual replies.
+
 The optional `ttsProviders` array advertises additional providers with `{id, label, defaultVoice, voices}`; the default `tts` and `voices` fields retain their existing meaning. A Deepgram Flux preset names a pair of Hindi and English models. The voice service selects the model for each turn and uses its existing Deepgram credentials. The browser and PAI never receive those credentials.
 
 ## Provision and connect

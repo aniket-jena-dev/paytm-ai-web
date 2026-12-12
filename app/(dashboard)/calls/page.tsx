@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronRight, Headphones, Phone, ScrollText } from "lucide-react";
+import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/ssr/CaretRight";
+import { HeadphonesIcon as Headphones } from "@phosphor-icons/react/dist/ssr/Headphones";
+import { PhoneCallIcon as Phone } from "@phosphor-icons/react/dist/ssr/PhoneCall";
+import { ArticleIcon as ScrollText } from "@phosphor-icons/react/dist/ssr/Article";
 import { z } from "zod";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { hasWorkspacePermission } from "@/lib/workspace-permissions";
@@ -12,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import Loading from "../loading";
 
-const kinds: Record<string, string> = { test: "Browser test", sample: "Sample call", production: "Production" };
+const kinds: Record<string, string> = { test: "Browser test", simulation: "Phone simulation", sample: "Sample call", production: "Production" };
 const statuses = {
   completed: "Completed", failed: "Failed", cancelled: "Cancelled", connecting: "Connecting",
   connected: "Connected", ending: "Ending", Expired: "Expired", "Result unavailable": "Result unavailable",
@@ -20,7 +23,7 @@ const statuses = {
 
 async function CallRecords({ searchParams }: DirectoryProps) {
   const access = await getAuthorizedWorkspace("workspace:view");
-  if (!access) return <WorkspaceEmpty icon={<Phone />} title="Choose a workspace"
+  if (!access) return <WorkspaceEmpty icon={<Phone weight="duotone" aria-hidden="true" />} title="Choose a workspace"
     description="Select a workspace to view its call history." />;
   const artifacts = hasWorkspacePermission(access.role, "calls:artifacts");
   const params = await searchParams;
@@ -38,7 +41,7 @@ async function CallRecords({ searchParams }: DirectoryProps) {
         { name: "status", label: "All statuses", options: statuses },
       ]} />
     {agent && <p className="text-sm text-muted-foreground">Showing calls for the selected agent. <Link className="lead-link" href="/calls">Show all calls</Link></p>}
-    {!rows.length ? <WorkspaceEmpty icon={<Phone />} title={filtered ? "No matching calls" : "No calls yet"}
+    {!rows.length ? <WorkspaceEmpty icon={<Phone weight="duotone" aria-hidden="true" />} title={filtered ? "No matching calls" : "No calls yet"}
       description={filtered ? "Clear the filters to review all calls." : "Your first browser test will appear here."} /> :
       <ul aria-label="Workspace call history" className="directory-rows">
         {rows.slice(0, pageSize).map((call) => <li key={call.id} className="call-row">
@@ -58,10 +61,10 @@ async function CallRecords({ searchParams }: DirectoryProps) {
             {call.status === "Result unavailable" && <p className="text-xs text-muted-foreground">No final result received.</p>}
           </div>
           {call.kind === "test" && artifacts && <div className="flex items-center gap-3">
-            {call.recording && <Headphones role="img" aria-label="Recording available" className="size-4" />}
-            {call.transcript && <ScrollText role="img" aria-label="Transcript available" className="size-4" />}
+            {call.recording && <Headphones weight="duotone" role="img" aria-label="Recording available" className="size-4" />}
+            {call.transcript && <ScrollText weight="duotone" role="img" aria-label="Transcript available" className="size-4" />}
             <Link className="directory-name mobile-tap inline-flex items-center" href={"/calls/" + call.id}>
-              Details<ChevronRight aria-hidden="true" className="size-4" />
+              Details<ChevronRight weight="bold" aria-hidden="true"  className="size-4" />
             </Link>
           </div>}
         </li>)}

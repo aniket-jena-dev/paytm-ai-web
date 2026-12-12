@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { campaigns, campaignPreviewLeads as recipients, leads, member, organization } from "@/db/schema";
+import { calls, campaigns, campaignPreviewLeads as recipients, leads, member, organization } from "@/db/schema";
 import { voiceEligibility } from "@/features/leads/audience";
 import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { previewBatchSize, type CampaignCommand } from "./contract";
@@ -33,6 +33,33 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
     const [campaign] = await tx.select().from(campaigns).where(scope).for("update");
     if (!campaign) throw new CampaignError("Campaign unavailable.", 404);
     if (campaign.controlVersion !== command.version) throw new CampaignError("Campaign changed. The latest controls have been loaded.");
+    if (command.action === "simulate") {
+      if (!hasWorkspacePermission(actor.role, "voice:manage")) throw new CampaignError("Voice management permission is required.", 403);
+      const now = new Date();
+      if (!["preview_running", "preview_completed"].includes(campaign.status) || !campaign.agentRevisionId || !campaign.agentId ||
+        (campaign.startsAt && campaign.startsAt > now) || (campaign.endsAt && campaign.endsAt <= now)) {
+        throw new CampaignError("Run a check during an open campaign window first.");
+      }
+      // The workspace lock serializes retries with pauses, DNC changes and other simulations.
+      const [existing] = await tx.select({ id: calls.id, outcome: calls.outcome }).from(calls).where(and(
+        eq(calls.organizationId, organizationId), eq(calls.kind, "phone_test"),
+        eq(calls.campaignId, campaign.id), eq(calls.leadId, command.leadId)));
+      if (existing) return existing;
+      const [eligible] = await tx.select({ id: leads.id }).from(recipients)
+        .innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
+        .where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaign.id),
+          eq(recipients.leadId, command.leadId), eq(recipients.result, "eligible"), isNull(leads.deletedAt),
+          eq(voiceEligibility(organizationId), "eligible")));
+      if (!eligible) throw new CampaignError("This contact is excluded or has not passed a dry run check.");
+      const [result] = await tx.insert(calls).values({
+        organizationId, agentId: campaign.agentId, campaignId: campaign.id, leadId: eligible.id,
+        direction: "outbound", kind: "phone_test", startedAt: now, endedAt: now,
+        status: command.outcome === "answered" ? "completed" : "failed",
+        outcome: "Simulated · " + command.outcome.replace("_", " "),
+        extractedData: { simulated: true, agentRevisionId: campaign.agentRevisionId, operatorId: userId },
+      }).returning({ id: calls.id, outcome: calls.outcome });
+      return result;
+    }
     if (!["draft", "preview_running", "preview_paused"].includes(campaign.status)) throw new CampaignError("This campaign cannot be changed.");
 
     const now = new Date();
@@ -84,8 +111,10 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
 
 export function listDryRunResults(organizationId: string, campaignId: string) {
   return db.select({ id: leads.id, name: sql<string>`concat_ws(' ', ${leads.firstName}, ${leads.lastName})`,
-    archived: leads.deletedAt, result: recipients.result,
+    archived: leads.deletedAt, result: recipients.result, simulation: calls.outcome,
   }).from(recipients).innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
+    .leftJoin(calls, and(eq(calls.organizationId, organizationId), eq(calls.kind, "phone_test"),
+      eq(calls.campaignId, campaignId), eq(calls.leadId, recipients.leadId)))
     .where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaignId)))
-    .orderBy(sql`case when ${recipients.result} is null then 2 when ${recipients.result} = 'eligible' then 1 else 0 end`, asc(leads.firstName), asc(leads.id)).limit(50);
+    .orderBy(sql`case when ${recipients.result} = 'eligible' then 0 when ${recipients.result} is null then 2 else 1 end`, asc(leads.firstName), asc(leads.id)).limit(50);
 }

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowUpRight, Building2, Inbox, Info } from "lucide-react";
+import { ArrowUpRightIcon as ArrowUpRight } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
+import { BuildingsIcon as Building2 } from "@phosphor-icons/react/dist/ssr/Buildings";
+import { TrayIcon as Inbox } from "@phosphor-icons/react/dist/ssr/Tray";
+import { InfoIcon as Info } from "@phosphor-icons/react/dist/ssr/Info";
 import { getOverview } from "@/features/overview/data";
 import { OverviewFrame } from "@/features/overview/period-switch";
 import { MetricValue } from "@/features/overview/metric-value";
@@ -34,7 +37,7 @@ function OverviewSkeleton() {
 async function OverviewContent({ days }: { days: 7 | 30 }) {
   const data = await getOverview(days);
   if (!data) return (
-    <WorkspaceEmpty icon={<Building2 />} title="Set up your workspace"
+    <WorkspaceEmpty icon={<Building2 weight="duotone" aria-hidden="true" />} title="Set up your workspace"
       description="Use the workspace menu in the top bar to create or select a workspace." />
   );
 
@@ -95,7 +98,7 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
           <CardTitle><h2 id="recent-heading">Recent leads</h2></CardTitle>
           <CardAction>
             <Button asChild variant="outline" size="sm" className="mobile-tap">
-              <Link href="/leads">View leads <ArrowUpRight data-icon="inline-end" /></Link>
+              <Link href="/leads">View leads <ArrowUpRight weight="bold" aria-hidden="true" data-icon="inline-end" /></Link>
             </Button>
           </CardAction>
         </CardHeader>
@@ -103,7 +106,7 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
           {data.recent.length > 0 ? <LeadTable records={data.recent} labelledBy="recent-heading" /> : (
             <Empty>
               <EmptyHeader>
-                <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
+                <EmptyMedia variant="icon"><Inbox weight="duotone" aria-hidden="true" /></EmptyMedia>
                 <EmptyTitle>No recent leads</EmptyTitle>
                 <EmptyDescription>No leads were received in the last {days} days.</EmptyDescription>
               </EmptyHeader>
@@ -112,7 +115,7 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
         </CardContent>
       </Card>
       <Alert>
-        <Info />
+        <Info weight="duotone" aria-hidden="true" />
         <AlertDescription>
           Verified conversion uses verified events within the range for leads received within that range.
           Sample and archived leads are excluded from the rate.

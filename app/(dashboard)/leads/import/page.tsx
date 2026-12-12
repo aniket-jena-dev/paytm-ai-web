@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, FileUp } from "lucide-react";
+import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
+import { FileArrowUpIcon as FileUp } from "@phosphor-icons/react/dist/ssr/FileArrowUp";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,7 +16,7 @@ const importDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeS
 
 async function ImportContent() {
   const workspace = await getAuthorizedWorkspace("contacts:import");
-  if (!workspace) return <WorkspaceEmpty icon={<FileUp />} title="Contact import is restricted"
+  if (!workspace) return <WorkspaceEmpty icon={<FileUp weight="duotone" aria-hidden="true" />} title="Contact import is restricted"
     description="Select a workspace where you have permission to import contacts." />;
   const batches = await recentContactImports(workspace.organizationId);
   return (
@@ -60,7 +61,7 @@ export default function ContactImportPage() {
     <>
       <header className="page-heading">
         <Button asChild size="sm" variant="outline" className="mb-3">
-          <Link href="/leads"><ArrowLeft data-icon="inline-start" /> Back to leads</Link>
+          <Link href="/leads"><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to leads</Link>
         </Button>
         <h1 tabIndex={-1} data-page-path="/leads/import">Import contacts</h1>
         <p>Review and normalize a contact list before adding it to your workspace.</p>

@@ -1,4 +1,4 @@
-import { CircleDashed } from "lucide-react";
+import { CircleDashedIcon as CircleDashed } from "@phosphor-icons/react/dist/ssr/CircleDashed";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
@@ -17,7 +17,7 @@ async function SectionContent({ params }: { params: Promise<{ section: string }>
   return (
     <>
       <header className="page-heading"><h1 tabIndex={-1} data-page-path={"/" + section}>{destination.label}</h1></header>
-      <WorkspaceEmpty icon={<CircleDashed />} title="This page is coming soon" description="Use Overview or Leads to continue working." />
+      <WorkspaceEmpty icon={<CircleDashed weight="duotone" aria-hidden="true" />} title="This page is coming soon" description="Use Overview or Leads to continue working." />
     </>
   );
 }

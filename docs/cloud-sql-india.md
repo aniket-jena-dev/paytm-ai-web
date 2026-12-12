@@ -1,18 +1,20 @@
 # Fresh PostgreSQL deployment in Mumbai
 
-## Scope
+## Deployment
 
-Create a clean database in project `portfolio-projects-500804` in Cloud SQL region `asia-south1`. Keep the voice service and private recording bucket there and deploy the Next.js functions in Vercel `bom1`. The current local Supabase connection uses a Tokyo pooler. Measure deployment and database timings separately from WebRTC, model and synthesis times. This is a cutover plan. Provisioning creates ongoing charges.
+The production target is `portfolio-projects-500804:asia-south1:pai-mumbai`, database `pai`, with Vercel functions in `bom1`. The pilot uses a single-zone PostgreSQL 17 Enterprise instance, db-g1-small, 10 GB SSD with growth, backups, PITR and deletion protection. This incurs ongoing charges. Availability, restore drills, capacity under concurrent load and provider data residency need separate validation.
 
-No rows will be copied. Users must register again. Recreate the workspace, invite members, configure Meera from the checked-in prompt and publish a fresh revision. Existing sessions, links, leads, call records, object references, transcripts and campaigns will be unavailable in the new app. Leave Supabase and existing storage untouched during validation. Treat previously suppressed numbers as blocked until a reviewed suppression process is in place. Keep outbound calling disabled.
+Production uses `PAI_CLOUD_SQL`, a server-only JSON object with `instance`, `database`, `audience` (the full Workload Identity Federation provider resource prefixed by //iam.googleapis.com/) and `serviceAccount`. Vercel production OIDC impersonates `pai-web-db` for IAM database login via the Cloud SQL connector. A configured connector fails closed. Local development and migration tooling use `DATABASE_URL` separately.
 
-## Provision and rehearse
+## Fresh start
 
-1. Select the monthly budget and availability target. Start with a small Enterprise PostgreSQL 17 instance for the pilot. Compare zonal and regional HA pricing before enabling production traffic. Enable automated backups, point-in-time recovery, deletion protection and storage alerts. Check restore to a separate instance.
-2. Create an empty database named `pai`, a migration owner and a separate runtime user. Use the Cloud SQL Auth Proxy on loopback for migrations. Set a temporary shell-scoped `DATABASE_URL` pointing only at that proxy and database. Verify `current_database()`, `current_user` and an empty public schema first. Run `pnpm exec drizzle-kit migrate` and compare the migration journal with `drizzle/meta/_journal.json`. No Supabase dump, schema push or production seed.
-3. Review row-level security before using the runtime role. Existing migrations enable RLS without app-role policies. Test a non-owner runtime identity with explicit policies for the required auth and tenant operations. A blanket grant on tables alone will not suffice. Keep server-side membership checks and transaction locks. Never grant superuser to a web function.
-4. Implement a Cloud SQL Node connector in the server-only pool factory with a small per-instance pool and a connection budget across concurrent Vercel functions. Use the Vercel production project's exact OIDC issuer, audience and subject in Google Workload Identity Federation. Use a dedicated identity with Cloud SQL Client and, for IAM database authentication, Cloud SQL Instance User plus a corresponding database user. No downloaded service account keys or unrestricted authorized networks. Use the connector's public IP path unless dedicated private networking is available. Keep migrations independent of the runtime connector.
-5. Test from an isolated environment against a disposable Mumbai instance, with its own restricted identity and callback URLs. Run the localhost-only smoke suites against disposable local PostgreSQL without relaxing their host checks. In the remote staging deployment verify registration, role changes, tenant boundaries, imports, dry runs, signed events and seeking a private recording. Compare cold and warm p50 and p95 for login, lead filters, call history and session creation under matching load. Check pool saturation, timeouts and error rates. Validate provider processing locations separately before making any data residency claims.
+Eight migrations were checked against the Drizzle journal. No Supabase data was copied. Register again, create a workspace, reinvite members and recreate agents. Old sessions, links, transcripts, suppression lists and recordings do not carry over. Keep real dispatch disabled pending review of historical opt-outs and live checks.
+
+## Future migrations
+
+Use the migration admin through a Cloud SQL connector or authenticated loopback proxy. Verify the target with `current_database()` and `current_user`, rehearse changes on disposable PostgreSQL and compare the migration journal after applying reviewed migrations. Never point the seed scripts at production.
+
+Review every new table's grants and policies. The non-owner IAM runtime has explicit operation grants and a role-specific RLS policy on application tables. These allow the server to access multiple workspaces. Server queries and transactions enforce tenant isolation. Do not give end users direct database access. The connection pool allows four connections per function instance. Monitor total connections as deployment concurrency grows.
 
 ## Cutover and recovery
 

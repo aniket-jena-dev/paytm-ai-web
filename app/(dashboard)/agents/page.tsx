@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { AudioLines, Bot, History, Mic, Plus } from "lucide-react";
+import { EqualizerIcon as AudioLines } from "@phosphor-icons/react/dist/ssr/Equalizer";
+import { RobotIcon as Bot } from "@phosphor-icons/react/dist/ssr/Robot";
+import { ClockCounterClockwiseIcon as History } from "@phosphor-icons/react/dist/ssr/ClockCounterClockwise";
+import { MicrophoneIcon as Mic } from "@phosphor-icons/react/dist/ssr/Microphone";
+import { PlusIcon as Plus } from "@phosphor-icons/react/dist/ssr/Plus";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +20,7 @@ const languages: Record<string, string> = { "en-hi": "English + Hindi", "en-IN":
 
 async function AgentsContent({ searchParams }: DirectoryProps) {
   const workspace = await voiceAdmin();
-  if (!workspace) return <WorkspaceEmpty icon={<Bot />} title="Agent management is restricted"
+  if (!workspace) return <WorkspaceEmpty icon={<Bot weight="duotone" aria-hidden="true" />} title="Agent management is restricted"
     description="Select a workspace where you are an owner or admin." />;
 
   const { q, choice, page } = directoryQuery(await searchParams);
@@ -27,7 +31,7 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
     <header className="page-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 tabIndex={-1} data-page-path="/agents">AI Agents</h1>
-        <Button asChild className="mobile-tap"><Link href="/agents/new"><Plus data-icon="inline-start" />New agent</Link></Button>
+        <Button asChild className="mobile-tap"><Link href="/agents/new"><Plus weight="bold" aria-hidden="true" data-icon="inline-start" />New agent</Link></Button>
       </div>
       <p>Test a saved draft before publishing a revision for campaigns.</p>
     </header>
@@ -35,7 +39,7 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
       <CardContent className="grid min-w-0 gap-4">
         <DirectorySearch path="/agents" placeholder="Search by agent, provider or model" values={{ q, status }}
           filters={[{ name: "status", label: "All statuses", options: statuses }]} />
-        {!agents.length ? <WorkspaceEmpty icon={<Bot />} title={filtered ? "No matching agents" : "No voice agents yet"}
+        {!agents.length ? <WorkspaceEmpty icon={<Bot weight="duotone" aria-hidden="true" />} title={filtered ? "No matching agents" : "No voice agents yet"}
           description={filtered ? "Clear the search or change the status." : "Start from a sample prompt or create a new agent."}>
           <Link className="lead-link" href={filtered ? "/agents" : "/agents/new?template=meera"}>{filtered ? "Show all agents" : "Start a Meera draft"}</Link>
         </WorkspaceEmpty> :
@@ -43,7 +47,7 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
           {agents.slice(0, pageSize).map((agent) => (
             <li key={agent.id} className="agent-row">
               <div className="flex min-w-0 items-start gap-3">
-                <span className="directory-icon"><AudioLines aria-hidden="true" /></span>
+                <span className="directory-icon"><AudioLines weight="duotone" aria-hidden="true"  /></span>
                 <div className="grid min-w-0 gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={"/agents/" + agent.id} className="directory-name">{agent.name}</Link>
@@ -59,8 +63,8 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
                 <span className="text-xs text-muted-foreground">{agent.model ?? "Finish voice setup"}</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="ghost" className="mobile-tap"><Link href={"/calls?agent=" + agent.id}><History data-icon="inline-start" />Calls</Link></Button>
-                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test"}><Mic data-icon="inline-start" />Test agent</Link></Button>
+                <Button asChild variant="ghost" className="mobile-tap"><Link href={"/calls?agent=" + agent.id}><History weight="duotone" aria-hidden="true" data-icon="inline-start" />Calls</Link></Button>
+                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test"}><Mic weight="duotone" aria-hidden="true" data-icon="inline-start" />Test agent</Link></Button>
               </div>
             </li>
           ))}

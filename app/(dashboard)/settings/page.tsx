@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Settings2 } from "lucide-react";
+import { SlidersHorizontalIcon as Settings2 } from "@phosphor-icons/react/dist/ssr/SlidersHorizontal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,11 +22,11 @@ const permissionRows = [
 
 async function SettingsContent() {
   const access = await getAuthorizedWorkspace("workspace:view");
-  if (!access) return <WorkspaceEmpty icon={<Settings2 />} title="Choose a workspace"
+  if (!access) return <WorkspaceEmpty icon={<Settings2 weight="duotone" aria-hidden="true" />} title="Choose a workspace"
     description="Select a workspace to view settings and your access." />;
 
   const workspace = await readWorkspaceSettings(access.organizationId);
-  if (!workspace) return <WorkspaceEmpty icon={<Settings2 />} title="Workspace unavailable"
+  if (!workspace) return <WorkspaceEmpty icon={<Settings2 weight="duotone" aria-hidden="true" />} title="Workspace unavailable"
     description="Switch to another workspace to continue." />;
 
   return (

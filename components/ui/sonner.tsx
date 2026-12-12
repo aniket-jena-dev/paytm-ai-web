@@ -2,7 +2,11 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CheckCircleIcon as CircleCheckIcon } from "@phosphor-icons/react/dist/ssr/CheckCircle";
+import { InfoIcon } from "@phosphor-icons/react/dist/ssr/Info";
+import { WarningIcon as TriangleAlertIcon } from "@phosphor-icons/react/dist/ssr/Warning";
+import { XCircleIcon as OctagonXIcon } from "@phosphor-icons/react/dist/ssr/XCircle";
+import { CircleNotchIcon as Loader2Icon } from "@phosphor-icons/react/dist/ssr/CircleNotch";
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
@@ -13,19 +17,19 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon weight="duotone" aria-hidden="true" className="size-4" />
         ),
         info: (
-          <InfoIcon className="size-4" />
+          <InfoIcon weight="duotone" aria-hidden="true" className="size-4" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4" />
+          <TriangleAlertIcon weight="duotone" aria-hidden="true" className="size-4" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <OctagonXIcon weight="duotone" aria-hidden="true" className="size-4" />
         ),
         loading: (
-          <Loader2Icon className="size-4 animate-spin" />
+          <Loader2Icon weight="bold" aria-hidden="true" className="size-4 animate-spin" />
         ),
       }}
       style={

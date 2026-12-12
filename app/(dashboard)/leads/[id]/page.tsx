@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +36,7 @@ async function LeadDetails({ params }: Props) {
     <>
       <header className="page-heading">
         <Button asChild variant="outline" size="sm" className="mb-3">
-          <Link href="/leads"><ArrowLeft data-icon="inline-start" /> Back to leads</Link>
+          <Link href="/leads"><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to leads</Link>
         </Button>
         <h1 tabIndex={-1} data-page-path={"/leads/" + lead.id}>{name}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -62,6 +62,7 @@ async function LeadDetails({ params }: Props) {
         <CardContent><dl className="lead-details">{lead.runs.map((run) => <div key={run.id}>
           <dt><Link className="lead-link" href={"/campaigns/" + run.id}>{run.name}</Link></dt>
           <dd>{run.result ? voiceLabels[run.result as keyof typeof voiceLabels] ?? leadLabel(run.result) : "Awaiting check"}</dd>
+          {run.simulation && <dd>{run.simulation}</dd>}
         </div>)}</dl></CardContent></Card>}
     </>
   );

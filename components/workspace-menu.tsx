@@ -2,7 +2,12 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronDown, CircleAlert, LogOut, Moon, Sun } from "lucide-react";
+import { BuildingsIcon as Building2 } from "@phosphor-icons/react/dist/ssr/Buildings";
+import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/ssr/CaretDown";
+import { WarningCircleIcon as CircleAlert } from "@phosphor-icons/react/dist/ssr/WarningCircle";
+import { SignOutIcon as LogOut } from "@phosphor-icons/react/dist/ssr/SignOut";
+import { MoonIcon as Moon } from "@phosphor-icons/react/dist/ssr/Moon";
+import { SunIcon as Sun } from "@phosphor-icons/react/dist/ssr/Sun";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -100,9 +105,9 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
       <Popover open={open} onOpenChange={(value) => { setOpen(value); setError(""); }}>
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" aria-label={active ? "Switch workspace: " + active.name : "Switch workspace"} className="mobile-tap min-w-0 shrink">
-            <Building2 data-icon="inline-start" />
+            <Building2 weight="duotone" aria-hidden="true" data-icon="inline-start" />
             <span className="max-w-28 truncate sm:max-w-44">{active?.name ?? "Select workspace"}</span>
-            <ChevronDown data-icon="inline-end" />
+            <ChevronDown weight="bold" aria-hidden="true" data-icon="inline-end" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-72 max-w-[calc(100vw-1rem)]" align="end" sideOffset={8} aria-label="Workspaces">
@@ -131,7 +136,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
                 <Input id={id + "-name"} name="name" maxLength={80} required disabled={pending} />
               </Field>
               {error && (
-                <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>
+                <Alert variant="destructive"><CircleAlert weight="duotone" aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>
               )}
               <Button disabled={pending}>
                 {pending && <Spinner data-icon="inline-start" />}Create workspace
@@ -143,7 +148,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
 
       <Button className="mobile-tap" variant="ghost" size="icon-sm" aria-label="Toggle color theme"
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-        <Moon className="theme-moon" /><Sun className="theme-sun" />
+        <Moon weight="duotone" aria-hidden="true" className="theme-moon" /><Sun weight="duotone" aria-hidden="true" className="theme-sun" />
       </Button>
 
       <DropdownMenu>
@@ -155,7 +160,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         <DropdownMenuContent align="end" sideOffset={8}>
           <DropdownMenuLabel>{name}</DropdownMenuLabel>
           <DropdownMenuGroup>
-            <DropdownMenuItem disabled={pending} onSelect={signOut}><LogOut /> Sign out</DropdownMenuItem>
+            <DropdownMenuItem disabled={pending} onSelect={signOut}><LogOut weight="duotone" aria-hidden="true" /> Sign out</DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

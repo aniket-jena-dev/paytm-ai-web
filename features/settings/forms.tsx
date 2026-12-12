@@ -2,7 +2,9 @@
 
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Mail, UserPlus } from "lucide-react";
+import { CopyIcon as Copy } from "@phosphor-icons/react/dist/ssr/Copy";
+import { EnvelopeIcon as Mail } from "@phosphor-icons/react/dist/ssr/Envelope";
+import { UserPlusIcon as UserPlus } from "@phosphor-icons/react/dist/ssr/UserPlus";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -202,7 +204,7 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
                 <RoleSelect id="invite-role" name="role" initial="member" pending={pending}
                   roles={inviteRoles.filter((role) => roles.includes(role))} />
               </Field>
-              <Button disabled={pending}><UserPlus data-icon="inline-start" /> Create invitation</Button>
+              <Button disabled={pending}><UserPlus weight="duotone" aria-hidden="true" data-icon="inline-start" /> Create invitation</Button>
             </FieldGroup>
           </form>
 
@@ -224,12 +226,12 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
                       <Input className="min-w-40 flex-1" name="invitation-link" readOnly value={url}
                         aria-label={`Invitation link for ${email}`} onFocus={(event) => event.target.select()} />
                       <Button type="button" variant="outline" onClick={() => void copyInvite(url)}>
-                        <Copy data-icon="inline-start" /> Copy link
+                        <Copy weight="duotone" aria-hidden="true" data-icon="inline-start" /> Copy link
                       </Button>
                       {emailEnabled && (emailStatus === "ready" || emailStatus === "retry") && (
                         <Button type="button" variant="outline" disabled={pending}
                           onClick={() => submit({ operation: "email", organizationId, invitationId: id })}>
-                          <Mail data-icon="inline-start" /> {emailStatus === "retry" ? "Retry email" : "Send email"}
+                          <Mail weight="duotone" aria-hidden="true" data-icon="inline-start" /> {emailStatus === "retry" ? "Retry email" : "Send email"}
                         </Button>
                       )}
                       <Button type="button" variant="ghost" disabled={pending}

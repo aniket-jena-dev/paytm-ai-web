@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Bot, Users } from "lucide-react";
+import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
+import { RobotIcon as Bot } from "@phosphor-icons/react/dist/ssr/Robot";
+import { UsersThreeIcon as Users } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,8 @@ import { describeAudience, formatWindow, formatCampaignStatus, formatProduct } f
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { dryRunProgress, listDryRunResults } from "@/features/campaigns/controls";
 import { RunPanel } from "@/features/campaigns/run-panel";
+import { PhoneSimulation } from "@/features/campaigns/phone-simulation";
+import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { readAudienceFilters, voiceLabels, type QueryParams, type AudienceFilters } from "@/features/leads/filters";
 import Loading from "../../loading";
 
@@ -81,7 +85,8 @@ async function CampaignDetails({ params, searchParams }: Props) {
         <RunPanel id={campaign.id} version={campaign.controlVersion} status={campaign.status} startsAt={campaign.startsAt?.toISOString() ?? null}
           endsAt={campaign.endsAt?.toISOString() ?? null} manager={!!manager} progress={progress} hasRevision={!!campaign.agentRevisionId} />
         <Suspense fallback={<Loading />}>
-          {campaign.status.startsWith("preview_") ? <SavedAudience organizationId={workspace.organizationId} id={id} /> : <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />}
+          {campaign.status.startsWith("preview_") ? <SavedAudience organizationId={workspace.organizationId} campaign={campaign}
+            canSimulate={hasWorkspacePermission(manager?.role, "voice:manage")} /> : <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />}
         </Suspense>
       </div>
     </>
@@ -104,14 +109,14 @@ async function NewCampaign({ filters }: { filters?: AudienceFilters }) {
         <p>Choose a published agent and save a draft to preview its audience.</p>
       </header>
       {agents.length ? <CampaignForm agents={agents} filters={filters} /> : (
-        <WorkspaceEmpty icon={<Bot />} title="Publish a voice agent first"
+        <WorkspaceEmpty icon={<Bot weight="duotone" aria-hidden="true" />} title="Publish a voice agent first"
           description={voiceManager
             ? "Publish a revision in AI Agents. That revision can then be assigned to a campaign."
             : "Ask a workspace owner or admin to publish an agent revision for this campaign."}>
           {voiceManager
             ? <Button asChild className="mobile-tap"><Link href="/agents">Open AI Agents</Link></Button>
             : <Button asChild variant="outline" className="mobile-tap">
-                <Link href="/campaigns"><ArrowLeft data-icon="inline-start" /> Back to campaigns</Link>
+                <Link href="/campaigns"><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to campaigns</Link>
               </Button>}
         </WorkspaceEmpty>
       )}
@@ -119,14 +124,22 @@ async function NewCampaign({ filters }: { filters?: AudienceFilters }) {
   );
 }
 
-async function SavedAudience({ organizationId, id }: { organizationId: string; id: string }) {
-  const rows = await listDryRunResults(organizationId, id);
+async function SavedAudience({ organizationId, campaign, canSimulate }: { organizationId: string; campaign: Campaign; canSimulate: boolean }) {
+  const rows = await listDryRunResults(organizationId, campaign.id);
+  const now = new Date();
+  const open = campaign.status !== "preview_paused" && (!campaign.startsAt || campaign.startsAt <= now)
+    && (!campaign.endsAt || campaign.endsAt > now);
   return <Card><CardHeader><CardTitle><h2>Saved audience</h2></CardTitle>
-    <CardDescription>Up to 50 contacts, with exclusions first. Each result reflects eligibility at the time of its check.</CardDescription></CardHeader>
-    <CardContent><Table aria-label="Saved audience"><TableHeader><TableRow><TableHead>Lead</TableHead><TableHead>Dry run result</TableHead></TableRow></TableHeader>
+    <CardDescription>Up to 50 contacts, with eligible contacts first. Each result reflects eligibility at the time of its check.</CardDescription></CardHeader>
+    <CardContent>
+      {canSimulate && open && <PhoneSimulation id={campaign.id} version={campaign.controlVersion}
+        contacts={rows.filter(row => row.result === "eligible" && !row.archived && !row.simulation)
+          .map(row => [row.id, row.name + " · " + row.id.slice(0, 6)])} />}
+      <Table aria-label="Saved audience"><TableHeader><TableRow><TableHead>Lead</TableHead><TableHead>Dry run result</TableHead></TableRow></TableHeader>
       <TableBody>{rows.map((row) => <TableRow key={row.id}><TableHead scope="row">
         {row.archived ? row.name : <Link className="lead-link" href={"/leads/" + row.id}>{row.name}</Link>}</TableHead>
-        <TableCell>{row.result ? voiceLabels[row.result as keyof typeof voiceLabels] ?? "Archived" : "Awaiting check"}</TableCell>
+        <TableCell>{row.result ? voiceLabels[row.result as keyof typeof voiceLabels] ?? "Archived" : "Awaiting check"}
+          {row.simulation && <div className="text-xs text-muted-foreground">{row.simulation}</div>}</TableCell>
       </TableRow>)}</TableBody></Table></CardContent></Card>;
 }
 
@@ -154,7 +167,7 @@ async function AudiencePreview({ organizationId, campaign }: { organizationId: s
           </div>
         </dl>
         {!rows.length ? (
-          <WorkspaceEmpty icon={<Users />} title="No matching leads"
+          <WorkspaceEmpty icon={<Users weight="duotone" aria-hidden="true" />} title="No matching leads"
             description="When a lead matches the campaign’s product and contact source, it appears here." />
         ) : (
           <Table aria-labelledby="campaign-audience">

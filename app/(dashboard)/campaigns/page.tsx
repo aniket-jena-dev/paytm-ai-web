@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Building2, Megaphone, Plus } from "lucide-react";
+import { BuildingsIcon as Building2 } from "@phosphor-icons/react/dist/ssr/Buildings";
+import { MegaphoneSimpleIcon as Megaphone } from "@phosphor-icons/react/dist/ssr/MegaphoneSimple";
+import { PlusIcon as Plus } from "@phosphor-icons/react/dist/ssr/Plus";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,18 +20,18 @@ async function CampaignsContent() {
     getAuthorizedWorkspace("campaigns:manage"),
   ]);
   if (!workspace) {
-    return <WorkspaceEmpty icon={<Building2 />} title="Choose a workspace"
+    return <WorkspaceEmpty icon={<Building2 weight="duotone" aria-hidden="true" />} title="Choose a workspace"
       description="Select a workspace to view its campaigns." />;
   }
 
   const campaigns = await listCampaigns(workspace.organizationId);
   const createLink = manager && (
-    <Button asChild className="mobile-tap"><Link href="/campaigns/new"><Plus data-icon="inline-start" /> New campaign</Link></Button>
+    <Button asChild className="mobile-tap"><Link href="/campaigns/new"><Plus weight="bold" aria-hidden="true" data-icon="inline-start" /> New campaign</Link></Button>
   );
 
   if (!campaigns.length) {
     return (
-      <WorkspaceEmpty icon={<Megaphone />} title="No campaigns yet"
+      <WorkspaceEmpty icon={<Megaphone weight="duotone" aria-hidden="true" />} title="No campaigns yet"
         description={manager ? "Create a draft to preview who can receive a voice call." : "Campaigns appear here after a draft is saved."}>
         {createLink}
       </WorkspaceEmpty>

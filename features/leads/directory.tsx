@@ -1,4 +1,6 @@
-import { Ban, Check, PhoneMissed } from "lucide-react";
+import { ProhibitIcon as Ban } from "@phosphor-icons/react/dist/ssr/Prohibit";
+import { CheckIcon as Check } from "@phosphor-icons/react/dist/ssr/Check";
+import { PhoneXIcon as PhoneMissed } from "@phosphor-icons/react/dist/ssr/PhoneX";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,7 +30,7 @@ function Contact({ lead }: { lead: Lead }) {
 function OutboundStatus({ status }: { status: Lead["voice"] }) {
   const Icon = status === "eligible" ? Check : status === "opted_out" ? Ban : PhoneMissed;
   return <Badge variant={status === "eligible" ? "secondary" : "outline"} className="h-auto max-w-full whitespace-normal">
-    <Icon data-icon="inline-start" />{voiceLabels[status]}
+    <Icon weight="duotone" aria-hidden="true" data-icon="inline-start" />{voiceLabels[status]}
   </Badge>;
 }
 

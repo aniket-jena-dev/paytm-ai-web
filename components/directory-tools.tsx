@@ -1,6 +1,7 @@
 import Form from "next/form";
+import { ChoiceSelect } from "@/components/choice-select";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -21,13 +22,10 @@ export function DirectorySearch({ path, placeholder, values, filters, fixed = {}
       </Field>
       {filters.map(({ name, label, options }) => <Field key={name} className="w-auto min-w-0 grow @2xl/search:grow-0">
         <FieldLabel htmlFor={name} className="sr-only">{label}</FieldLabel>
-        <select id={name} name={name} defaultValue={values[name]}
-          className="mobile-tap h-9 w-full rounded-lg border border-control bg-card px-2 text-sm">
-          <option value="">{label}</option>
-          {Object.entries(options).map(([key, title]) => <option value={key} key={key}>{title}</option>)}
-        </select>
+        <ChoiceSelect id={name} name={name} defaultValue={values[name]}
+          className="mobile-tap w-full" options={[["", label], ...Object.entries(options)]} />
       </Field>)}
-      <Button variant="secondary" className="mobile-tap grow @2xl/search:grow-0"><Search data-icon="inline-start" />Search</Button>
+      <Button variant="secondary" className="mobile-tap grow @2xl/search:grow-0"><Search weight="duotone" aria-hidden="true" data-icon="inline-start" />Search</Button>
       {Object.values({...fixed, ...values}).some(Boolean) && <Button variant="ghost" asChild className="mobile-tap">
         <Link href={path}>Clear</Link>
       </Button>}

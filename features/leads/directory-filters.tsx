@@ -1,9 +1,11 @@
 "use client";
 
 import Form from "next/form";
+import { ChoiceSelect } from "@/components/choice-select";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { ListFilter, X } from "lucide-react";
+import { FunnelIcon as ListFilter } from "@phosphor-icons/react/dist/ssr/Funnel";
+import { XIcon as X } from "@phosphor-icons/react/dist/ssr/X";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -20,7 +22,6 @@ type Props = Pick<Page, "stages" | "products" | "sources" | "batches"> & {
 };
 
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const selectStyle = "h-11 w-full min-w-0 rounded-lg border border-control bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30";
 const choices = (values: string[]) => values.map((value) => [value, leadLabel(value)]);
 
 function FilterSelect({ name, label, options, value, form, compact = false, any = "All" }: {
@@ -30,11 +31,9 @@ function FilterSelect({ name, label, options, value, form, compact = false, any 
   const id = useId();
   return <Field className="min-w-0">
     <FieldLabel htmlFor={id} className={compact ? "sr-only" : undefined}>{label}</FieldLabel>
-    <select id={id} name={name} form={form} defaultValue={value}
-      className={compact ? selectStyle + " @3xl/leads:h-9" : selectStyle}>
-      {any !== null && <option value="">{any}</option>}
-      {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-    </select>
+    <ChoiceSelect id={id} name={name} form={form} defaultValue={value}
+      className={compact ? "mobile-tap w-full min-w-0" : "min-h-11 w-full min-w-0"}
+      options={any === null ? options : [["", any], ...options]} />
   </Field>;
 }
 
@@ -74,7 +73,7 @@ export function DirectoryFilters({ filters, sort, stages, products, sources, bat
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button type="button" variant="outline" className="h-11 @3xl/leads:h-9">
-            <ListFilter data-icon="inline-start" /> Filters{advancedCount > 0 && ` (${advancedCount})`}
+            <ListFilter weight="duotone" aria-hidden="true" data-icon="inline-start" /> Filters{advancedCount > 0 && ` (${advancedCount})`}
           </Button>
         </SheetTrigger>
         <SheetContent className="w-full gap-0">
@@ -114,7 +113,7 @@ export function DirectoryFilters({ filters, sort, stages, products, sources, bat
           (value === "score" ? "Highest score" : value === "oldest" ? "Oldest first" : value);
         return <Button key={key} asChild size="sm" variant="secondary" className="mobile-tap max-w-full">
           <Link href={"/leads?" + query.toString()} aria-label={"Remove " + label + " filter, " + text}>
-            <span className="truncate">{label} · {text}</span><X data-icon="inline-end" />
+            <span className="truncate">{label} · {text}</span><X weight="bold" aria-hidden="true" data-icon="inline-end" />
           </Link>
         </Button>;
       })}

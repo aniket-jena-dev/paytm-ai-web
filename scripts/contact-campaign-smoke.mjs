@@ -144,8 +144,8 @@ try {
   assert.equal((await change(owner, "schedule", 0, { startsAt: tomorrow, endsAt: inHour })).status, 422);
   await json(await change(owner, "schedule", 0, { startsAt: inHour, endsAt: tomorrow }));
   // A second batch makes checkpoint preservation observable.
-  await db.query(`insert into leads (organization_id, first_name, product_interest, metadata)
-    select $1, 'Window fixture ' || i, 'Demat', jsonb_build_object('contactImport', jsonb_build_object('batchId', $2::text))
+  await db.query(`insert into leads (organization_id, first_name, phone, product_interest, metadata)
+    select $1, 'Window fixture ' || i, case when i <= 8 then '+1202555010' || i end, 'Demat', jsonb_build_object('contactImport', jsonb_build_object('batchId', $2::text))
     from generate_series(1,25) i`, [workspace.id, receipts[0].batchId]);
   assert.equal((await json(await change(owner, "start", 1))).status, "preview_running");
   assert.equal((await change(owner, "advance", 2)).status, 409, "future start must block processing");
@@ -153,6 +153,11 @@ try {
   const advances = await Promise.all([change(owner, "advance", 3), change(owner, "advance", 3)]);
   assert.deepEqual(advances.map((r) => r.status).sort(), [200,409]);
   await json(await change(owner, "pause", 4));
+  const checked = (await db.query("select lead_id from campaign_preview_leads p join leads l on l.id=p.lead_id where p.campaign_id=$1 and result='eligible' and first_name like 'Window fixture%' limit 1", [runId])).rows[0].lead_id;
+  const simulate = (actor, version, leadId = checked) => change(actor, "simulate", version, { leadId, outcome: "busy" });
+  assert.equal((await simulate(owner, 5)).status, 409);
+  assert.equal((await simulate(viewer, 5)).status, 403);
+  assert.equal((await simulate(other, 5)).status, 404);
   assert.equal((await change(owner, "advance", 5)).status, 409, "a paused campaign cannot advance");
   const state = async () => (await db.query(
     "select count(*)::int as total, count(result)::int as checked from campaign_preview_leads where organization_id=$1 and campaign_id=$2",
@@ -195,10 +200,16 @@ try {
   assert.equal((await json(await change(owner, "advance", 7))).status, "preview_completed");
   assert.deepEqual(await state(), { total: 27, checked: 27 });
   const report = await html(owner, "/campaigns/" + runId);
-  assert(report.includes("Missing or invalid phone") && report.includes("with exclusions first"));
+  assert(report.includes("Missing or invalid phone") && report.includes("Simulate call"));
+  assert.equal((await simulate(owner, 8, pending)).status, 409);
+  const attempts = await Promise.all([simulate(owner, 8), simulate(owner, 8)]);
+  assert.equal((await json(attempts[0])).id, (await json(attempts[1])).id);
+  assert.equal((await db.query("select count(*)::int as n from calls where campaign_id=$1 and kind='phone_test'", [runId])).rows[0].n, 1);
+  assert((await html(owner, "/calls?kind=simulation")).includes("Simulated · busy"));
+  assert((await html(owner, "/leads/" + checked)).includes("Simulated · busy"));
   assert.equal((await db.query("select result from campaign_preview_leads where campaign_id=$1 and lead_id=$2", [runId, pending])).rows[0].result, "opted_out");
   assert.equal((await change(owner, "start", 8)).status, 409);
-  assert.equal((await db.query("select count(*)::int as n from calls where organization_id=$1", [workspace.id])).rows[0].n, 0);
+  assert.equal((await db.query("select count(*)::int as n from calls where organization_id=$1 and kind <> 'phone_test'", [workspace.id])).rows[0].n, 0);
   assert((await html(owner, "/leads/" + riya.id)).includes("Campaign dry runs"));
   console.log("Passed filtered audience handoff, run windows, pause and resume, stale retries, eligibility checks and terminal state.");
   console.log("Passed contact review, tenant isolation, repeat confirmation, published campaign revisions, and phone-level Do Not Call checks.");

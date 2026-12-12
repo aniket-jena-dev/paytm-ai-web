@@ -20,7 +20,7 @@ function instant(form: FormData, name: string) {
   const local = form.get(name);
   return local ? new Date(String(local) + ":00+05:30").toISOString() : null;
 }
-type Action = Exclude<CampaignCommand["action"], "schedule">;
+type Action = Exclude<CampaignCommand["action"], "schedule" | "simulate">;
 
 export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRevision, progress }: Panel) {
   const router = useRouter();

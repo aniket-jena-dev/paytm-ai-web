@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Building2, Inbox, Megaphone, Upload } from "lucide-react";
+import { BuildingsIcon as Building2 } from "@phosphor-icons/react/dist/ssr/Buildings";
+import { TrayIcon as Inbox } from "@phosphor-icons/react/dist/ssr/Tray";
+import { MegaphoneSimpleIcon as Megaphone } from "@phosphor-icons/react/dist/ssr/MegaphoneSimple";
+import { UploadSimpleIcon as Upload } from "@phosphor-icons/react/dist/ssr/UploadSimple";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +20,7 @@ async function ImportContacts() {
   const importer = await getAuthorizedWorkspace("contacts:import");
   return importer && (
     <Button asChild className="mobile-tap">
-      <Link href="/leads/import"><Upload data-icon="inline-start" />Import contacts</Link>
+      <Link href="/leads/import"><Upload weight="duotone" aria-hidden="true" data-icon="inline-start" />Import contacts</Link>
     </Button>
   );
 }
@@ -26,7 +29,7 @@ async function LeadResults({ searchParams }: Props) {
   const params = await searchParams;
   let filters;
   try { filters = readAudienceFilters(params); }
-  catch { return <WorkspaceEmpty icon={<Inbox />} title="Invalid lead filters" description="Clear the filters to return to the directory.">
+  catch { return <WorkspaceEmpty icon={<Inbox weight="duotone" aria-hidden="true" />} title="Invalid lead filters" description="Clear the filters to return to the directory.">
     <Link className="lead-link" href="/leads">Clear filters</Link></WorkspaceEmpty>; }
   const sort = params.sort === "oldest" || params.sort === "score" ? params.sort : "newest";
   const parsed = Number(params.page);
@@ -34,7 +37,7 @@ async function LeadResults({ searchParams }: Props) {
     getLeadPage(Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1, filters, sort),
     getAuthorizedWorkspace("campaigns:manage"),
   ]);
-  if (!data) return <WorkspaceEmpty icon={<Building2 />} title="Choose a workspace"
+  if (!data) return <WorkspaceEmpty icon={<Building2 weight="duotone" aria-hidden="true" />} title="Choose a workspace"
     description="Select a workspace from the top bar to see its leads." />;
   const query = filterQuery(filters);
   const pageLink = (page: number) => "/leads?" + filterQuery(filters, page) + "&sort=" + sort;
@@ -59,7 +62,7 @@ async function LeadResults({ searchParams }: Props) {
       {manager && total > 0 && (
         <Button asChild variant="outline" className="mobile-tap h-auto min-h-9 max-w-full whitespace-normal">
           <Link href={"/campaigns/new?audience=leads" + (query ? "&" + query : "")}>
-            <Megaphone data-icon="inline-start" />Create campaign with {count} {leadLabel}
+            <Megaphone weight="duotone" aria-hidden="true" data-icon="inline-start" />Create campaign with {count} {leadLabel}
           </Link>
         </Button>
       )}
@@ -67,7 +70,7 @@ async function LeadResults({ searchParams }: Props) {
     <CardContent className="grid gap-4">
       <DirectoryFilters key={query + "&sort=" + sort} filters={filters} sort={sort}
         stages={data.stages} products={data.products} sources={data.sources} batches={data.batches} campaigns={data.attributed} />
-      {data.records.length ? <DirectoryTable records={data.records} /> : <WorkspaceEmpty icon={<Inbox />}
+      {data.records.length ? <DirectoryTable records={data.records} /> : <WorkspaceEmpty icon={<Inbox weight="duotone" aria-hidden="true" />}
         title={query ? "No matching leads" : "No leads yet"} description={query ? "Adjust or clear the filters to see more leads." : "Import a contact list to build your first audience."} />}
       {data.pageCount > 1 && <nav aria-label="Lead pages" className="lead-pagination">
         {data.page > 1 && <Button asChild variant="outline"><Link href={pageLink(data.page - 1)}>Previous</Link></Button>}

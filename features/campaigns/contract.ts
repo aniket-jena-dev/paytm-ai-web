@@ -16,6 +16,7 @@ export type CampaignDraft = z.infer<typeof campaignDraft>;
 
 const base = { id: z.uuid(), version: z.number().int().nonnegative() };
 export const campaignCommand = z.discriminatedUnion("action", [
+  z.strictObject({ ...base, action: z.literal("simulate"), leadId: z.uuid(), outcome: z.enum(["answered", "busy", "no_answer"]) }),
   z.strictObject({ ...base, action: z.literal("schedule"), startsAt: z.iso.datetime().nullable(), endsAt: z.iso.datetime().nullable() }),
   z.strictObject({ ...base, action: z.enum(["start", "pause", "resume", "advance"]) }),
 ]).refine((command) => command.action !== "schedule" || !command.startsAt || !command.endsAt ||

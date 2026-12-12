@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy } from "lucide-react";
+import { CopyIcon as Copy } from "@phosphor-icons/react/dist/ssr/Copy";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -182,7 +182,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
                 <FieldLegend className="mb-0">Voice presets</FieldLegend>
                 <FieldDescription>{options
                   ? ttsProvider === "deepgram" ? "Deepgram uses separate voices for Hindi and English. The first voice in each pair speaks Hindi."
-                    : "Choose the voice service’s Cartesia default or a named voice."
+                    : "Choose a voice for the selected provider. Bilingual agents switch languages during the call."
                   : "Live presets are unavailable. Enter values supported by your voice service."}</FieldDescription>
                 <FieldGroup className="grid gap-4 sm:grid-cols-2">
                   {presetFields.map(([name, label, maxLength]) => {
@@ -247,7 +247,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 id="prompt-preview-heading" className="text-sm font-medium">Prompt preview</h3>
                       <Button type="button" variant="outline" size="sm" onClick={copyPrompt}>
-                        <Copy data-icon="inline-start" /> Copy prompt
+                        <Copy weight="duotone" aria-hidden="true" data-icon="inline-start" /> Copy prompt
                       </Button>
                     </div>
                     <pre tabIndex={0} aria-labelledby="prompt-preview-heading"
@@ -274,7 +274,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
               ? "Save your changes before testing." : "Connect your microphone to test the saved draft."}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <BrowserTest agentId={id} canRecord={presets?.recordings === true}
+            <BrowserTest agentId={id} canRecord={presets && presets.recordings === true}
               disabled={!serviceReady || pending || dirty || readingPrompt} />
             {serviceState === "unavailable" && <Button type="button" variant="link" className="justify-self-start px-0"
               onClick={() => router.refresh()}>Refresh voice service status</Button>}

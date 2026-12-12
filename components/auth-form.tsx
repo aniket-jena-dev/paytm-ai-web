@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CircleAlert } from "lucide-react";
+import { WarningCircleIcon as CircleAlert } from "@phosphor-icons/react/dist/ssr/WarningCircle";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -66,7 +66,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
           <Input ref={passwordInput} id={id + "-password"} name="password" type="password"
             autoComplete={register ? "new-password" : "current-password"} minLength={8} required />
         </Field>
-        {error && <Alert variant="destructive"><CircleAlert /><AlertDescription>{error}</AlertDescription></Alert>}
+        {error && <Alert variant="destructive"><CircleAlert weight="duotone" aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}
         <Button disabled={pending}>
           {pending && <Spinner data-icon="inline-start" />}
           {pending ? "Please wait…" : register ? "Create account" : "Sign in"}

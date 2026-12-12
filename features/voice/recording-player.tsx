@@ -1,7 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react";
+import { PauseIcon as Pause } from "@phosphor-icons/react/dist/ssr/Pause";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/ssr/Play";
+import { ArrowCounterClockwiseIcon as RotateCcw } from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise";
+import { ArrowClockwiseIcon as RotateCw } from "@phosphor-icons/react/dist/ssr/ArrowClockwise";
+import { SpeakerHighIcon as Volume2 } from "@phosphor-icons/react/dist/ssr/SpeakerHigh";
+import { SpeakerSlashIcon as VolumeX } from "@phosphor-icons/react/dist/ssr/SpeakerSlash";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,7 +68,7 @@ export function RecordingPlayer({ src }: { src: string }) {
       <div className="flex items-center gap-3">
         <Button type="button" size="icon" onClick={togglePlayback} aria-label={playing ? "Pause recording" : "Play recording"}
           disabled={loading && !playing}>
-          {loading ? <Spinner /> : playing ? <Pause /> : <Play />}
+          {loading ? <Spinner /> : playing ? <Pause weight="duotone" aria-hidden="true" /> : <Play weight="duotone" aria-hidden="true" />}
         </Button>
         <input type="range" aria-label="Recording position"
           aria-valuetext={`${timestamp(position)} of ${timestamp(duration)}`}
@@ -74,12 +79,12 @@ export function RecordingPlayer({ src }: { src: string }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="icon-sm" variant="outline" disabled={!duration || error}
-          aria-label="Back 10 seconds" onClick={() => seek(position - 10)}><RotateCcw /></Button>
+          aria-label="Back 10 seconds" onClick={() => seek(position - 10)}><RotateCcw weight="duotone" aria-hidden="true" /></Button>
         <Button type="button" size="icon-sm" variant="outline" disabled={!duration || error}
-          aria-label="Forward 10 seconds" onClick={() => seek(position + 10)}><RotateCw /></Button>
+          aria-label="Forward 10 seconds" onClick={() => seek(position + 10)}><RotateCw weight="duotone" aria-hidden="true" /></Button>
         <Button type="button" size="icon-sm" variant="outline" aria-label={muted ? "Unmute recording" : "Mute recording"}
           onClick={() => { if (audio.current) { audio.current.muted = !audio.current.muted; setMuted(audio.current.muted); } }}>
-          {muted ? <VolumeX /> : <Volume2 />}
+          {muted ? <VolumeX weight="duotone" aria-hidden="true" /> : <Volume2 weight="duotone" aria-hidden="true" />}
         </Button>
         <Select value={speed} onValueChange={(value) => {
           if (audio.current) audio.current.playbackRate = Number(value);

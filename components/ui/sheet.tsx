@@ -5,7 +5,7 @@ import { cn } from "cn"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { XIcon } from "@phosphor-icons/react/dist/ssr/X";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -75,7 +75,7 @@ function SheetContent({
               className="mobile-tap absolute top-4 right-4 bg-secondary"
               size="icon-sm"
             >
-              <XIcon
+              <XIcon weight="bold" aria-hidden="true"
               />
               <span className="sr-only">Close</span>
             </Button>

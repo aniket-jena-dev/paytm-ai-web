@@ -8,7 +8,7 @@ import { manageableRoles, roleLabels } from "@/lib/workspace-permissions";
 import { directoryQuery, pageSize, type DirectoryProps } from "@/lib/directory";
 import { DirectoryPages, DirectorySearch } from "@/components/directory-tools";
 import { Button } from "@/components/ui/button";
-import { UserPlus } from "lucide-react";
+import { UserPlusIcon as UserPlus } from "@phosphor-icons/react/dist/ssr/UserPlus";
 import Loading from "../loading";
 
 const expiryFormatter = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -26,7 +26,7 @@ async function MembersContent({ searchParams }: DirectoryProps) {
       <header className="page-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 tabIndex={-1} data-page-path="/members">Members</h1>
-          <Button asChild className="mobile-tap"><a href="#invite-email"><UserPlus data-icon="inline-start" />Invite member</a></Button>
+          <Button asChild className="mobile-tap"><a href="#invite-email"><UserPlus weight="duotone" aria-hidden="true" data-icon="inline-start" />Invite member</a></Button>
         </div>
         <p>Your role is {roleLabels[access.role]}. You can manage {access.role === "owner" ? "all other members" : "members and viewers"}.</p>
       </header>
