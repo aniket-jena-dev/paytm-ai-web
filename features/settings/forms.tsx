@@ -74,7 +74,7 @@ function RoleSelect({ id, name, initial, roles, pending }: {
 }) {
   return (
     <Select name={name} key={initial} defaultValue={initial} disabled={pending} required>
-      <SelectTrigger id={id} aria-label={id ? undefined : "Workspace role"} className="w-full">
+      <SelectTrigger id={id} aria-label={id ? undefined : "Workspace role"} className="mobile-tap w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper">
@@ -86,7 +86,8 @@ function RoleSelect({ id, name, initial, roles, pending }: {
   );
 }
 
-export function TeamSettings({ organizationId, userId, role, members, invitations, emailEnabled }: {
+export function TeamSettings({ organizationId, userId, role, members, invitations, emailEnabled, search, pagination }: {
+  search: React.ReactNode; pagination: React.ReactNode;
   organizationId: string; userId: string; role: WorkspaceRole;
   members: TeamMember[]; invitations: PendingInvite[];
   emailEnabled: boolean;
@@ -127,9 +128,10 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
       <Card id="team">
         <CardHeader>
           <CardTitle><h2>Team members</h2></CardTitle>
-          <CardDescription>Manage workspace access and assigned roles.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
+        <CardContent className="grid min-w-0 gap-4">
+          {search}
+          {!members.length && <p>No matching members. Clear the filters or return to the previous page.</p>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <ul className="divide-y">
             {members.map((person) => {
@@ -137,7 +139,7 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
               return (
                 <li className="grid gap-3 py-3 first:pt-0 last:pb-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between" key={person.id}>
                   <div className="min-w-0">
-                    <p className="break-words font-medium">{person.name}{person.userId === userId && " (you)"}</p>
+                    <p className="font-medium [overflow-wrap:anywhere]">{person.name}{person.userId === userId && " (you)"}</p>
                     <p className="break-all text-sm text-muted-foreground">{person.email}</p>
                   </div>
                   {canEdit && confirmRemoval !== person.id ? (
@@ -157,7 +159,7 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
                     </div>
                   ) : canEdit ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm">Remove this workspace access?</p>
+                      <p className="break-all text-sm">Remove workspace access for {person.email}?</p>
                       <Button type="button" size="sm" variant="destructive" disabled={pending}
                         onClick={() => submit({ operation: "remove", organizationId, memberId: person.id }, () => setConfirmRemoval(null))}>
                         Confirm removal
@@ -170,20 +172,29 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
               );
             })}
           </ul>
+          {pagination}
         </CardContent>
       </Card>
 
       <Card id="invitations">
         <CardHeader>
           <CardTitle><h2>Workspace invitations</h2></CardTitle>
-          <CardDescription>Create a private link for a specific email address. Links expire after 48 hours.</CardDescription>
+          <CardDescription>Links expire after 48 hours. {emailEnabled ? "Choose Send email after creating an invitation." : "Copy the private link and share it with the invitee."}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-5">
+        <CardContent className="grid min-w-0 gap-5">
+          <details className="text-sm text-muted-foreground">
+            <summary className="w-fit cursor-pointer font-medium text-foreground">Which role should I choose?</summary>
+            <ul className="mt-2 grid gap-1">
+              {roles.includes("admin") && <li><strong>Admin</strong> manages agents, settings, members and viewers.</li>}
+              <li><strong>Member</strong> imports contacts, manages campaigns and reviews recordings and transcripts.</li>
+              <li><strong>Viewer</strong> can read workspace data and call results without access to recordings or transcripts.</li>
+            </ul>
+          </details>
           <form onSubmit={invite}>
             <FieldGroup className="grid items-end gap-3 sm:grid-cols-[1fr_minmax(8rem,auto)_auto]">
               <Field>
                 <FieldLabel htmlFor="invite-email">Invitee email</FieldLabel>
-                <Input ref={inviteInput} id="invite-email" name="email" type="email" maxLength={254}
+                <Input ref={inviteInput} id="invite-email" className="mobile-tap" name="email" type="email" maxLength={254}
                   disabled={pending} required />
               </Field>
               <Field>

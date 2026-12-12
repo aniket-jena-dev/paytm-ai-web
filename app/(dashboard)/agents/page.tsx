@@ -1,51 +1,76 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bot, Plus } from "lucide-react";
+import { AudioLines, Bot, History, Mic, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { DirectoryPages, DirectorySearch } from "@/components/directory-tools";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { listAgents } from "@/features/voice/agents";
 import { voiceAdmin } from "@/features/voice/server";
+import { directoryQuery, pageSize, workspaceTime, type DirectoryProps } from "@/lib/directory";
 import Loading from "../loading";
 
-async function AgentsContent() {
+const statuses = { draft: "Draft", published: "Published" };
+const languages: Record<string, string> = { "en-hi": "English + Hindi", "en-IN": "English (India)", "hi-IN": "Hindi", "en-US": "English (US)" };
+
+async function AgentsContent({ searchParams }: DirectoryProps) {
   const workspace = await voiceAdmin();
   if (!workspace) return <WorkspaceEmpty icon={<Bot />} title="Agent management is restricted"
     description="Select a workspace where you are an owner or admin." />;
 
-  const agents = await listAgents(workspace.id);
-  const create = <Button asChild><Link href="/agents/new"><Plus data-icon="inline-start" /> New agent</Link></Button>;
-  if (!agents.length) {
-    return <WorkspaceEmpty icon={<Bot />} title="No voice agents yet"
-      description="Create an agent draft to configure and test its voice.">{create}</WorkspaceEmpty>;
-  }
-
-  return (
+  const { q, choice, page } = directoryQuery(await searchParams);
+  const status = choice("status", statuses);
+  const agents = await listAgents(workspace.id, q, status, page);
+  const filtered = !!(q || status || page > 1);
+  return <>
+    <header className="page-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 tabIndex={-1} data-page-path="/agents">AI Agents</h1>
+        <Button asChild className="mobile-tap"><Link href="/agents/new"><Plus data-icon="inline-start" />New agent</Link></Button>
+      </div>
+      <p>Test a saved draft before publishing a revision for campaigns.</p>
+    </header>
     <Card>
-      <CardHeader><CardTitle><h2>Saved agents</h2></CardTitle>{create}</CardHeader>
-      <CardContent>
-        <ul className="divide-y">
-          {agents.map((agent) => (
-            <li key={agent.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-3">
-              <Link href={"/agents/" + agent.id} className="lead-link break-all">{agent.name}</Link>
-              <Badge variant="secondary">{agent.status === "published" ? "Published" : "Draft"}</Badge>
+      <CardContent className="grid min-w-0 gap-4">
+        <DirectorySearch path="/agents" placeholder="Search by agent, provider or model" values={{ q, status }}
+          filters={[{ name: "status", label: "All statuses", options: statuses }]} />
+        {!agents.length ? <WorkspaceEmpty icon={<Bot />} title={filtered ? "No matching agents" : "No voice agents yet"}
+          description={filtered ? "Clear the search or change the status." : "Start from a sample prompt or create a new agent."}>
+          <Link className="lead-link" href={filtered ? "/agents" : "/agents/new?template=meera"}>{filtered ? "Show all agents" : "Start a Meera draft"}</Link>
+        </WorkspaceEmpty> :
+        <ul className="directory-rows" aria-label="Saved agents">
+          {agents.slice(0, pageSize).map((agent) => (
+            <li key={agent.id} className="agent-row">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="directory-icon"><AudioLines aria-hidden="true" /></span>
+                <div className="grid min-w-0 gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={"/agents/" + agent.id} className="directory-name">{agent.name}</Link>
+                    <Badge variant={agent.status === "published" ? "secondary" : "outline"}>
+                      {agent.status === "published" ? "Published" : "Draft"}{agent.revision && (agent.status === "published" ? " v" : " on v") + agent.revision}
+                    </Badge>
+                  </div>
+                  <time className="text-xs text-muted-foreground" dateTime={agent.updatedAt.toISOString()}>Updated {workspaceTime.format(agent.updatedAt)} IST</time>
+                </div>
+              </div>
+              <div className="grid gap-1 [overflow-wrap:anywhere]">
+                <span>{agent.language && (languages[agent.language] ?? agent.language)}{agent.provider && <span className="capitalize"> · {agent.provider}</span>}</span>
+                <span className="text-xs text-muted-foreground">{agent.model ?? "Finish voice setup"}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="ghost" className="mobile-tap"><Link href={"/calls?agent=" + agent.id}><History data-icon="inline-start" />Calls</Link></Button>
+                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test"}><Mic data-icon="inline-start" />Test agent</Link></Button>
+              </div>
             </li>
           ))}
-        </ul>
+        </ul>}
+        <DirectoryPages path="/agents" values={{ q, status }} page={page} more={agents.length > pageSize} label="Agent pages" />
       </CardContent>
     </Card>
-  );
+  </>;
 }
 
-export default function Agents() {
-  return (
-    <>
-      <header className="page-heading">
-        <h1 tabIndex={-1} data-page-path="/agents">AI Agents</h1>
-        <p>Configure, test, and publish voice agents for this workspace.</p>
-      </header>
-      <Suspense fallback={<Loading />}><AgentsContent /></Suspense>
-    </>
-  );
+export default function Agents(props: DirectoryProps) {
+  return <Suspense fallback={<Loading />}><AgentsContent {...props} /></Suspense>;
 }

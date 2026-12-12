@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { readCallArtifacts } from "@/features/voice/call-records";
 import { browserRecordingKey, callTranscript } from "@/features/voice/contract";
 import { RecordingPlayer } from "@/features/voice/recording-player";
+import { RefreshCall } from "@/features/voice/refresh-call";
+import { durationLabel, workspaceTime } from "@/lib/directory";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import Loading from "../../loading";
 
@@ -21,14 +23,20 @@ async function CallContent({ params }: Props) {
 
   const transcript = callTranscript.safeParse(call.transcript).data;
   const recorded = call.recordingObjectKey === browserRecordingKey(call.id);
-  const unavailable = call.captureRequested ? "Check again after the call artifacts finish processing." : "Recording was disabled for this test.";
+  const awaiting = ["connecting", "connected", "ending"].includes(call.status) ||
+    (call.justEnded &&
+      ((call.captureRequested && !recorded) || ((call.captureRequested || call.transcriptRequested) && !transcript)));
+  const unavailable = call.captureRequested ? "No recording is available yet." : "Recording was disabled for this test.";
   return (
     <div className="grid gap-4">
       <header className="page-heading">
         <Button asChild size="sm" variant="outline" className="mb-3"><Link href="/calls">Back to calls</Link></Button>
-        <h1 tabIndex={-1} data-page-path={"/calls/" + id}>Browser test call</h1>
-        <p className="capitalize">{call.status}{call.duration !== null ? ` · ${call.duration}s` : ""}</p>
+        <h1 tabIndex={-1} data-page-path={"/calls/" + id} className="[overflow-wrap:anywhere]">{call.name ?? "Browser test call"}</h1>
+        <p>Browser test · <span className="capitalize">{call.status}</span>{call.duration !== null && " · " + durationLabel(call.duration)}
+          {call.startedAt && " · " + workspaceTime.format(call.startedAt) + " IST"}</p>
+        <p className="[overflow-wrap:anywhere]">{[call.provider, call.model].filter(Boolean).join(" · ")}</p>
         {call.outcome && <p>{call.outcome}</p>}
+        {awaiting && <RefreshCall />}
       </header>
       <Card>
         <CardHeader><CardTitle><h2>Recording</h2></CardTitle></CardHeader>
@@ -43,9 +51,9 @@ async function CallContent({ params }: Props) {
           {transcript ? (
             <ol className="divide-y">
               {transcript.map((turn, index) => (
-                <li key={index} className="py-3 first:pt-0 last:pb-0">
-                  <p className="text-sm font-medium">{turn.speaker === "agent" ? "Agent" : "Caller"}{turn.interrupted && " (interrupted)"}</p>
-                  <p className="break-words">{turn.text}</p>
+                <li key={index} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[9rem_1fr]">
+                  <p className="font-medium text-secondary-foreground [overflow-wrap:anywhere]">{turn.speaker === "agent" ? call.name ?? "Agent" : "Caller"}{turn.interrupted && " (interrupted)"}</p>
+                  <p className="leading-relaxed [overflow-wrap:anywhere]">{turn.text}</p>
                 </li>
               ))}
             </ol>

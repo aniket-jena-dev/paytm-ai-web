@@ -12,7 +12,8 @@ export async function POST(request: Request) {
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
   const input = z.strictObject({
     agentId: z.uuid(), rehearsal: voiceRehearsal.optional(), capture: z.literal(true).optional(),
-  }).safeParse(await readJson(request));
+    transcriptOnly: z.literal(true).optional(),
+  }).refine(({ capture, transcriptOnly }) => !(capture && transcriptOnly)).safeParse(await readJson(request));
   if (!input.success) return problem("Invalid agent or rehearsal.", 400);
   const agent = await findAgent(workspace.id, input.data.agentId);
   if (!agent) return problem("Agent not found.", 404);
@@ -27,7 +28,8 @@ export async function POST(request: Request) {
   const [call] = await db.insert(calls).values({
     organizationId: workspace.id, agentId: agent.id, kind: "browser_test", direction: "browser",
     status: "connecting", testConfiguration: config.data, testExpiresAt: new Date(Date.now() + 15 * 60_000),
-    extractedData: input.data.capture ? { captureRequested: true } : undefined,
+    extractedData: input.data.capture ? { captureRequested: true } :
+      input.data.transcriptOnly ? { transcriptRequested: true } : undefined,
   }).returning({ id: calls.id });
 
   try {
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
       headers: { authorization: "Bearer " + service.token, "content-type": "application/json" },
       body: JSON.stringify({
         version: 1, callId: call.id, agent: config.data, eventUrl: service.eventUrl, rehearsal: input.data.rehearsal,
-        capture: input.data.capture,
+        capture: input.data.capture, transcriptOnly: input.data.transcriptOnly,
       }),
     });
     if (response.status === 422) {

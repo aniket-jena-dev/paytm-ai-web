@@ -47,6 +47,8 @@ The voice service advertises `en-hi` when its configured Deepgram model supports
 
 When a private bucket is configured with `GCS_CALL_RECORDINGS_BUCKET`, the voice service advertises `recordings: true`. PAI sends `capture: true` only for a browser test where the operator opted in. Keep these calls and transcripts synthetic.
 
+For text without audio storage, send `transcriptOnly: true` instead. This mode collects turn events without installing the recorder. Sending both flags is invalid. Omit both for call details only. Choose a mode before each session. Transcripts contain up to 120 turns with a shared 7,500-byte text budget and 1,000 characters per turn.
+
 The service sends a separate signed `artifacts` event with the same event IDs and signature rules. It includes `recordingObjectKey` (`browser-tests/<call UUID>.wav`) and/or a `transcript` array of `{speaker, text, interrupted}` turns. Artifacts can arrive after the terminal event. PAI verifies the call's capture request, resolves the workspace from the stored call and saves the first available artifact of each kind. A recording upload failure can still leave a transcript.
 
 Recording playback is authorized against the active workspace and the call row before PAI streams the media from the authenticated voice service. The browser never receives service credentials or a public bucket URL. Deploy the updated dashboard before enabling the bucket in Cloud Run.

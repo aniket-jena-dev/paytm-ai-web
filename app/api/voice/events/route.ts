@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, webhookEvents } from "@/db/schema";
-import { captureRequested } from "@/features/voice/call-records";
+import { captureRequested, transcriptRequested } from "@/features/voice/call-records";
 import { browserRecordingKey, isTerminal, voiceEvent } from "@/features/voice/contract";
 import { problem, readBody } from "@/features/voice/server";
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const where = and(eq(calls.id, event.callId), eq(calls.kind, "browser_test"));
     const [call] = await tx.select({
       id: calls.id, organizationId: calls.organizationId, status: calls.status, startedAt: calls.startedAt,
-      transcript: calls.transcript, recordingObjectKey: calls.recordingObjectKey, captureRequested,
+      transcript: calls.transcript, recordingObjectKey: calls.recordingObjectKey, captureRequested, transcriptRequested,
     }).from(calls).where(where).for("update");
     if (!call) return false;
 
@@ -46,10 +46,10 @@ export async function POST(request: Request) {
 
     if (!receipt) return true;
     if (event.type === "artifacts") {
-      if (call.captureRequested) {
+      if (call.captureRequested || (call.transcriptRequested && event.transcript)) {
         await tx.update(calls).set({
           transcript: call.transcript ?? event.transcript,
-          recordingObjectKey: call.recordingObjectKey ?? event.recordingObjectKey,
+          recordingObjectKey: call.captureRequested ? call.recordingObjectKey ?? event.recordingObjectKey : undefined,
         }).where(where);
       }
       return true;

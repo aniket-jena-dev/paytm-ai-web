@@ -36,25 +36,28 @@ export async function getLeadPage(requestedPage: number, filters: AudienceFilter
   const scope = leadScope(organizationId, {});
   const where = leadScope(organizationId, filters);
   const eligible = voiceEligibility(organizationId);
-  const values = async (column: typeof leads.status | typeof leads.productInterest | typeof leads.acquisitionSource) =>
-    (await db.selectDistinct({ value: column }).from(leads).where(scope).orderBy(asc(column)))
-      .flatMap(({ value }) => value ? [value] : []);
-  const [stages, products, sources, batches, attributed, [counts]] = await Promise.all([
-    values(leads.status), values(leads.productInterest), values(leads.acquisitionSource),
+  const order = sort === "oldest" ? asc(leads.createdAt) : sort === "score" ? sql`${leads.score} desc nulls last` : desc(leads.createdAt);
+  const loadPage = (page: number) => db.select({ ...leadSummary, phone: leads.phone, email: leads.email,
+    score: leads.score, voice: eligible,
+  }).from(leads).where(where).orderBy(order, desc(leads.id)).limit(pageSize).offset((page - 1) * pageSize);
+  const values = (column: typeof leads.status | typeof leads.productInterest | typeof leads.acquisitionSource) =>
+    sql<string[]>`coalesce(array_agg(distinct ${column} order by ${column}) filter (where ${column} <> ''), '{}')`;
+  const target = Math.min(requestedPage, 1000000);
+  const [[options], batches, attributed, [counts], requested] = await Promise.all([
+    db.select({ stages: values(leads.status), products: values(leads.productInterest),
+      sources: values(leads.acquisitionSource) }).from(leads).where(scope),
     db.select({ id: contactImports.id, name: contactImports.filename, createdAt: contactImports.createdAt })
       .from(contactImports).where(eq(contactImports.organizationId, organizationId)).orderBy(desc(contactImports.createdAt)).limit(100),
     db.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
       .where(eq(campaigns.organizationId, organizationId)).orderBy(asc(campaigns.name)),
     db.select({ total: count(), ready: sql<number>`count(*) filter (where ${eligible} = 'eligible')::int`,
       imported: sql<number>`count(*) filter (where ${leads.acquisitionSource} = 'file_import')::int` }).from(leads).where(where),
+    loadPage(target),
   ]);
   const pageCount = Math.max(1, Math.ceil(counts.total / pageSize));
   const page = Math.min(requestedPage, pageCount);
-  const order = sort === "oldest" ? asc(leads.createdAt) : sort === "score" ? sql`${leads.score} desc nulls last` : desc(leads.createdAt);
-  const records = await db.select({ ...leadSummary, phone: leads.phone, email: leads.email,
-    score: leads.score, voice: eligible,
-  }).from(leads).where(where).orderBy(order, desc(leads.id)).limit(pageSize).offset((page - 1) * pageSize);
-  return { pageCount, page, records, counts, stages, products, sources, batches, attributed };
+  const records = page === target ? requested : await loadPage(page);
+  return { pageCount, page, records, counts, ...options, batches, attributed };
 }
 
 export async function getLead(id: string) {

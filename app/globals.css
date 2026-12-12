@@ -162,6 +162,42 @@
   background: var(--card);
 }
 .page-content { width: 100%; max-width: 86rem; margin-inline: auto; padding: 2rem 2.125rem 3rem; }
+.page-content > .page-content { padding: 0; }
+.page-content > .grid > .page-heading { margin-bottom: 0; }
+.page-content :where(a, select, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.directory-rows { container-type: inline-size; min-width: 0; }
+.directory-rows > li {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+.directory-rows > li:last-child { padding-bottom: 0; }
+.directory-name { font-weight: 650; overflow-wrap: anywhere; color: var(--selected-ink); }
+.directory-name:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.directory-icon {
+  display: grid; place-items: center; flex: none; width: 2.375rem; height: 2.375rem;
+  background: var(--muted); color: var(--secondary-foreground); border-radius: var(--radius);
+}
+.directory-icon svg { width: 1.25rem; height: 1.25rem; }
+.agent-studio { display: grid; gap: 1rem; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 40rem) {
+  .directory-rows > .call-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 9rem; }
+  .call-row > :nth-child(3) { justify-self: end; }
+}
+@container (min-width: 46rem) {
+  .directory-rows > .agent-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; }
+}
+@media (min-width: 76rem) {
+  .agent-studio { grid-template-columns: minmax(0, 1fr) minmax(20rem, 32%); align-items: start; }
+  .agent-studio #test { position: sticky; top: 1rem; }
+}
+@media (max-width: 75.99rem) {
+  .agent-studio #test { grid-row: 1; }
+}
 .page-heading { margin-bottom: var(--section-gap); }
 .page-heading h1 { font-size: var(--page-title-size); line-height: 1.2; letter-spacing: -.03em; font-weight: 700; }
 .page-heading p { margin-top: 0.25rem; color: var(--muted-foreground); }

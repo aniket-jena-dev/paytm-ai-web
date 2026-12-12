@@ -3,6 +3,7 @@ import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { pageSize } from "@/lib/directory";
 import { invitation, invitationEmail, member, organization, session, user } from "@/db/schema";
 import { getServerEnvironment } from "@/lib/env";
 import { canManageWorkspaceMember, hasWorkspacePermission, manageableRoles } from "@/lib/workspace-permissions";
@@ -35,11 +36,13 @@ export async function readWorkspaceSettings(organizationId: string) {
   return workspace;
 }
 
-export async function readWorkspaceTeam(organizationId: string) {
+export async function readWorkspaceTeam(organizationId: string, q: string, role: string, page: number) {
   const [members, invitations] = await Promise.all([
     db.select({ id: member.id, userId: member.userId, role: member.role, name: user.name, email: user.email })
-      .from(member).innerJoin(user, eq(member.userId, user.id)).where(eq(member.organizationId, organizationId))
-      .orderBy(asc(user.name)).limit(100),
+      .from(member).innerJoin(user, eq(member.userId, user.id)).where(and(eq(member.organizationId, organizationId),
+        role ? sql`${member.role} = ${role}` : undefined,
+        q ? sql`strpos(lower(concat_ws(' ', ${user.name}, ${user.email})), lower(${q})) > 0` : undefined))
+      .orderBy(asc(user.name), asc(member.id)).limit(pageSize + 1).offset((page - 1) * pageSize),
     db.select({ id: invitation.id, email: invitation.email, role: invitation.role, expiresAt: invitation.expiresAt,
       queuedAt: invitationEmail.queuedAt, requestedAt: invitationEmail.createdAt, failedAt: invitationEmail.failedAt,
       sent: sql<boolean>`${invitationEmail.providerMessageId} is not null`,

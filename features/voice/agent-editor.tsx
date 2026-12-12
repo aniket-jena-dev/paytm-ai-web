@@ -51,12 +51,13 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
   const [readingPrompt, setReadingPrompt] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
 
+  const preferredVoice = !initial?.tts ? presets?.ttsProviders?.find(({ id }) => id === "deepgram") : undefined;
   const defaults = {
     language: initial?.language ?? presets?.languages[0] ?? "en-IN",
     deepgramModel: initial?.stt?.model ?? presets?.stt.model,
     geminiModel: initial?.llm?.model ?? presets?.llm.model,
-    ttsProvider: initial?.tts?.provider ?? presets?.tts.provider,
-    voice: initial?.tts?.voice ?? presets?.tts.voice,
+    ttsProvider: initial?.tts?.provider ?? preferredVoice?.id ?? presets?.tts.provider,
+    voice: initial?.tts?.voice ?? preferredVoice?.defaultVoice ?? presets?.tts.voice,
   };
   const [ttsProvider, setTtsProvider] = useState(defaults.ttsProvider);
   const [ttsVoice, setTtsVoice] = useState(defaults.voice);
@@ -163,10 +164,10 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
   }
 
   return (
-    <div className="grid gap-4">
-      <Card>
+    <div className={id ? "agent-studio" : "grid min-w-0 gap-4"}>
+      <Card className="min-w-0">
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
-          <CardDescription>Choose voice settings and review the prompt before saving.</CardDescription>
+          <CardDescription>{dirty ? "Unsaved changes. Save the draft to test or publish it." : "Choose voice settings and review the prompt before saving."}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={(event) => {
@@ -266,7 +267,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
         </CardContent>
       </Card>
       {id && (
-        <Card>
+        <Card id="test" className="min-w-0 scroll-mt-4">
           <CardHeader><CardTitle><h2>Browser voice test</h2></CardTitle>
             <CardDescription>{serviceState === "unconfigured" ? "Configure the voice service to enable testing." : serviceState === "unavailable"
               ? "PAI could not reach the authenticated voice service. Check that it is running and refresh." : dirty

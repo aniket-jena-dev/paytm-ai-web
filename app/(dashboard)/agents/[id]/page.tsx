@@ -18,14 +18,14 @@ async function Editor({ params, searchParams }: Props) {
   const workspace = await voiceAdmin();
   const { id } = await params;
   if (!workspace || (id !== "new" && !z.uuid().safeParse(id).success)) notFound();
-  const agent = id === "new" ? undefined : await findAgent(workspace.id, id);
-  if (id !== "new" && !agent) notFound();
-  const config = agent && savedConfig(agent);
   const service = voiceService();
-  const [versions, presets] = await Promise.all([
-    agent ? versionsFor(workspace.id, agent.id) : [],
+  const [agent, versions, presets] = await Promise.all([
+    id === "new" ? undefined : findAgent(workspace.id, id),
+    id === "new" ? [] : versionsFor(workspace.id, id),
     service && getVoicePresets(service),
   ]);
+  if (id !== "new" && !agent) notFound();
+  const config = agent && savedConfig(agent);
   const meera = id === "new" && (await searchParams).template === "meera";
   const initial = meera ? {
     name: "Meera",

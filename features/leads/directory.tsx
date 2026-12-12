@@ -1,3 +1,4 @@
+import { Ban, Check, PhoneMissed } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,8 +26,9 @@ function Contact({ lead }: { lead: Lead }) {
 }
 
 function OutboundStatus({ status }: { status: Lead["voice"] }) {
+  const Icon = status === "eligible" ? Check : status === "opted_out" ? Ban : PhoneMissed;
   return <Badge variant={status === "eligible" ? "secondary" : "outline"} className="h-auto max-w-full whitespace-normal">
-    {voiceLabels[status]}
+    <Icon data-icon="inline-start" />{voiceLabels[status]}
   </Badge>;
 }
 

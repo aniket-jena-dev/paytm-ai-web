@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Mic, PhoneOff } from "lucide-react";
+import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -67,10 +67,11 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
   const [status, setStatus] = useState("Ready");
   const [active, setActive] = useState(false);
   const [error, setError] = useState("");
-  const [hasResult, setHasResult] = useState(false);
+  const [result, setResult] = useState("");
+  const [muted, setMuted] = useState(false);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("");
-  const [capture, setCapture] = useState(false);
+  const [capture, setCapture] = useState("off");
 
   useEffect(() => () => {
     if (running.current) stop(running.current, "ended");
@@ -104,6 +105,8 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
     const attempt: Attempt = { abort: new AbortController() };
     running.current = attempt;
     setActive(true);
+    setMuted(false);
+    setResult("");
     setError("");
     setStatus("Waiting for microphone permission");
     try {
@@ -124,7 +127,11 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
       setStatus("Starting voice session");
       const provision = await fetch(sessionsUrl, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ agentId, rehearsal: voiceRehearsal.safeParse(rehearsal).data, capture: canRecord && capture ? true : undefined }),
+        body: JSON.stringify({
+          agentId, rehearsal: voiceRehearsal.safeParse(rehearsal).data,
+          capture: canRecord && capture === "both" ? true : undefined,
+          transcriptOnly: capture === "text" ? true : undefined,
+        }),
         signal: AbortSignal.timeout(15_000),
       });
       if (!provision.ok) {
@@ -135,7 +142,7 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
       const session = sessionResponse.parse(await provision.json());
       attempt.callId = session.callId;
       if (attempt.stopped) { stop(attempt, "ended"); return; }
-      setHasResult(true);
+      setResult(session.callId);
       setStatus("Connecting audio");
       const peer = new RTCPeerConnection({ iceServers: session.iceServers });
       attempt.peer = peer;
@@ -196,11 +203,19 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
           <option value="hindi_gold">Digital gold · Prefers Hindi</option>
         </select>
       </label>
-      {canRecord && <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={capture} disabled={active || disabled}
-          onChange={(event) => setCapture(event.target.checked)} />
-        <span>Save a recording and transcript for this test. Use synthetic information only.</span>
-      </label>}
+      <label className="grid gap-1.5 text-sm font-medium">
+        Save with this test
+        <select className="h-11 w-full min-w-0 max-w-sm rounded-lg border border-control bg-card px-3"
+          value={capture} disabled={active || disabled} onChange={(event) => setCapture(event.target.value)}>
+          <option value="off">Call details only</option>
+          <option value="text">Transcript only</option>
+          {canRecord && <option value="both">Recording and transcript</option>}
+        </select>
+      </label>
+      <p className="text-xs text-muted-foreground">
+        {canRecord ? "Use synthetic information only. Workspace members with call access can review saved tests."
+          : "Audio storage is unavailable. Use synthetic information only."}
+      </p>
       <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {/* This stream is a live call with no prerecorded audio. */}
@@ -211,17 +226,27 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
             Play agent audio
           </Button>
         )}
+        {active && status === "Connected" && (
+          <Button type="button" variant="secondary" aria-pressed={muted} aria-label="Mute microphone" onClick={() => {
+            const tracks = running.current?.stream?.getAudioTracks() ?? [];
+            for (const track of tracks) track.enabled = muted;
+            setMuted(!muted);
+          }}>
+            {muted ? <MicOff data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
+            {muted ? "Unmute" : "Mute"}
+          </Button>
+        )}
         {active ? (
           <Button type="button" variant="outline" onClick={() => { if (running.current) finish(running.current); }}>
             <PhoneOff data-icon="inline-start" /> End test
           </Button>
         ) : (
-          <Button type="button" variant="outline" disabled={disabled} onClick={start}>
+          <Button type="button" disabled={disabled} onClick={start}>
             <Mic data-icon="inline-start" /> Test saved agent
           </Button>
         )}
         {active && status !== "Connected" && <Spinner aria-hidden="true" />}
-        {hasResult && <Button asChild variant="link"><Link href="/calls">View call results</Link></Button>}
+        {result && !active && <Button asChild variant="link"><Link href={"/calls/" + result}>View call results</Link></Button>}
       </div>
     </div>
   );

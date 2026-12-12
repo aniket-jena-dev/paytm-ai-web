@@ -148,6 +148,25 @@ try {
     values ($1, 'outbound', 'completed', now(), '{"simulated": true}'::jsonb)`, [org.id]);
   const list = await (await owner("/calls", undefined, "GET")).text();
   assert(list.includes("Browser test") && list.includes("completed") && list.includes("Sample call"));
+  const tests = await (await owner("/calls?kind=test&status=completed&agent=" + id, undefined, "GET")).text();
+  assert(tests.includes("/calls/" + call.callId));
+  assert(!(await (await owner("/calls?kind=sample", undefined, "GET")).text()).includes("/calls/" + call.callId));
+  assert((await (await owner("/agents?q=voice&status=draft", undefined, "GET")).text()).includes("/agents/" + id));
+  assert(!(await (await owner("/agents?q=absent", undefined, "GET")).text()).includes("/agents/" + id));
+  assert.equal((await owner(testPath, { agentId: id, capture: true, transcriptOnly: true })).status, 400);
+  for (const options of [{}, { transcriptOnly: true }, { capture: true }]) {
+    const { callId } = await json(await owner(testPath, { agentId: id, ...options }));
+    const transcript = [{ speaker: "agent", text: "Synthetic greeting", interrupted: false }];
+    const recordingObjectKey = "browser-tests/" + callId + ".wav";
+    const artifact = { ...eventFor(callId, "artifacts"), transcript, recordingObjectKey };
+    assert.equal((await sendEvent(provision.eventUrl, artifact)).status, 200);
+    assert.equal((await sendEvent(provision.eventUrl, artifact)).status, 200);
+    const saved = (await db.query("select transcript, recording_object_key from calls where id=$1", [callId])).rows[0];
+    assert.deepEqual(saved.transcript, options.capture || options.transcriptOnly ? transcript : null);
+    assert.equal(saved.recording_object_key, options.capture ? recordingObjectKey : null);
+    assert.equal((await other("/api/voice/recordings/" + callId, undefined, "GET")).status, 404);
+    assert.equal((await owner(testPath, { callId, reason: "ended" }, "DELETE")).status, 204);
+  }
   const overview = await (await owner("/overview", undefined, "GET")).text();
   assert(/Completed calls<\/dt><dd><span class="sr-only">0<\/span>/.test(overview), "Browser tests and sample calls must not increment the completed calls metric");
 
@@ -157,6 +176,10 @@ try {
   await json(await other("/api/auth/organization/set-active", { organizationId: org.id }));
   assert.equal((await other(testPath, { agentId: id })).status, 403);
   assert.equal((await other(agentPath, { operation: "create", config })).status, 403);
+  assert(!(await (await other("/calls", undefined, "GET")).text()).includes("/calls/" + call.callId));
+  assert(!(await (await other("/members", undefined, "GET")).text()).includes("Team members"));
+  const viewers = await (await owner("/members?role=viewer", undefined, "GET")).text();
+  assert(viewers.includes("other-voice-" + suffix + "@example.test"));
   const restricted = await (await other("/agents", undefined, "GET")).text();
   assert(restricted.includes("Agent management is restricted") && !restricted.includes("Voice smoke"));
 

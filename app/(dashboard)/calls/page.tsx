@@ -1,73 +1,81 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { desc, eq, sql } from "drizzle-orm";
-import { Phone } from "lucide-react";
-import { db } from "@/db";
-import { calls } from "@/db/schema";
-import { getWorkspaceAccess } from "@/lib/authorization";
+import { ChevronRight, Headphones, Phone, ScrollText } from "lucide-react";
+import { z } from "zod";
+import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { hasWorkspacePermission } from "@/lib/workspace-permissions";
-import { simulatedCall } from "@/features/voice/call-records";
-import { isTerminal } from "@/features/voice/contract";
+import { listCalls } from "@/features/voice/call-records";
+import { directoryQuery, durationLabel, pageSize, workspaceTime, type DirectoryProps } from "@/lib/directory";
+import { DirectoryPages, DirectorySearch } from "@/components/directory-tools";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import Loading from "../loading";
 
-const dateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const kinds: Record<string, string> = { test: "Browser test", sample: "Sample call", production: "Production" };
+const statuses = {
+  completed: "Completed", failed: "Failed", cancelled: "Cancelled", connecting: "Connecting",
+  connected: "Connected", ending: "Ending", Expired: "Expired", "Result unavailable": "Result unavailable",
+};
 
-async function CallRecords() {
-  const access = await getWorkspaceAccess();
-  if (!access?.active) return <WorkspaceEmpty icon={<Phone />} title="Choose a workspace"
+async function CallRecords({ searchParams }: DirectoryProps) {
+  const access = await getAuthorizedWorkspace("workspace:view");
+  if (!access) return <WorkspaceEmpty icon={<Phone />} title="Choose a workspace"
     description="Select a workspace to view its call history." />;
-  const canReadArtifacts = hasWorkspacePermission(access.active.role, "calls:artifacts");
-  const recent = await db.select({
-    id: calls.id, kind: calls.kind, status: calls.status, startedAt: calls.startedAt, endedAt: calls.endedAt,
-    duration: calls.duration, outcome: calls.outcome, expiresAt: calls.testExpiresAt,
-    simulated: simulatedCall,
-    agentName: sql<string | null>`${calls.testConfiguration}->>'name'`,
-  }).from(calls).where(eq(calls.organizationId, access.active.id))
-    .orderBy(sql`coalesce(${calls.startedAt}, ${calls.endedAt}, ${calls.testExpiresAt} - interval '15 minutes') desc nulls last`, desc(calls.id)).limit(100);
-  if (!recent.length) return <WorkspaceEmpty icon={<Phone />} title="No calls yet"
-    description="Completed and in-progress voice tests appear here." />;
+  const artifacts = hasWorkspacePermission(access.role, "calls:artifacts");
+  const params = await searchParams;
+  const { q, page, choice } = directoryQuery(params);
+  const agent = z.uuid().safeParse(params.agent).data;
+  const values = { q, kind: choice("kind", kinds), status: choice("status", statuses) };
+  const filters = { ...values, agent: agent ?? "" };
+  const rows = await listCalls(access.organizationId, page, filters, artifacts);
+  const filtered = Object.values(filters).some(Boolean) || page > 1;
 
-  return (
-    <Card>
-      <CardHeader><CardTitle><h2>Workspace call history</h2></CardTitle></CardHeader>
-      <CardContent>
-        <ul className="divide-y">
-          {recent.map((call) => {
-            const test = call.kind === "browser_test";
-            const expired = test && !isTerminal(call.status) && call.expiresAt && call.expiresAt < new Date();
-            const date = call.startedAt ?? call.endedAt;
-            return (
-              <li key={call.id} className="grid gap-1 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={test || call.simulated ? "outline" : "secondary"}>{test ? "Browser test" : call.simulated ? "Sample call" : "Production"}</Badge>
-                  {call.agentName && <span className="break-words font-medium">{call.agentName}</span>}
-                  <span className="capitalize">{expired ? (call.status === "ending" ? "Result unavailable" : "Expired") : call.status}</span>
-                  {call.duration !== null && <span className="tabular-nums text-muted-foreground">{call.duration}s</span>}
-                </div>
-                {date && <time dateTime={date.toISOString()} className="text-muted-foreground">{dateTime.format(date)}</time>}
-                {expired && call.status === "ending" && <p className="text-muted-foreground">The voice service has not confirmed the final result.</p>}
-                {call.outcome && <p className="break-words">{call.outcome}</p>}
-                {test && canReadArtifacts && <Link className="lead-link w-fit" href={"/calls/" + call.id}>View call details</Link>}
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
-  );
+  return <Card><CardContent className="grid min-w-0 gap-4">
+    <DirectorySearch path="/calls" placeholder="Search by agent or outcome" values={values}
+      fixed={agent ? { agent } : {}} filters={[
+        { name: "kind", label: "All call types", options: kinds },
+        { name: "status", label: "All statuses", options: statuses },
+      ]} />
+    {agent && <p className="text-sm text-muted-foreground">Showing calls for the selected agent. <Link className="lead-link" href="/calls">Show all calls</Link></p>}
+    {!rows.length ? <WorkspaceEmpty icon={<Phone />} title={filtered ? "No matching calls" : "No calls yet"}
+      description={filtered ? "Clear the filters to review all calls." : "Your first browser test will appear here."} /> :
+      <ul aria-label="Workspace call history" className="directory-rows">
+        {rows.slice(0, pageSize).map((call) => <li key={call.id} className="call-row">
+          <div className="grid min-w-0 gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold [overflow-wrap:anywhere]">{call.name ?? "Unassigned"}</span>
+              <Badge variant="outline">{kinds[call.kind]}</Badge>
+            </div>
+            {call.date && <time dateTime={call.date.toISOString()} className="text-xs text-muted-foreground">{workspaceTime.format(call.date)} IST</time>}
+          </div>
+          <div className="grid min-w-0 gap-1">
+            <div className="flex items-center gap-2">
+              <Badge variant={call.status === "completed" ? "secondary" : "outline"} className="capitalize">{call.status}</Badge>
+              {call.duration !== null && <span className="tabular-nums">{durationLabel(call.duration)}</span>}
+            </div>
+            {call.outcome && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{call.outcome}</p>}
+            {call.status === "Result unavailable" && <p className="text-xs text-muted-foreground">No final result received.</p>}
+          </div>
+          {call.kind === "test" && artifacts && <div className="flex items-center gap-3">
+            {call.recording && <Headphones role="img" aria-label="Recording available" className="size-4" />}
+            {call.transcript && <ScrollText role="img" aria-label="Transcript available" className="size-4" />}
+            <Link className="directory-name mobile-tap inline-flex items-center" href={"/calls/" + call.id}>
+              Details<ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>}
+        </li>)}
+      </ul>}
+    <DirectoryPages path="/calls" values={filters} page={page} more={rows.length > pageSize} label="Call pages" />
+  </CardContent></Card>;
 }
 
-export default function Calls() {
-  return (
-    <>
-      <header className="page-heading">
-        <h1 tabIndex={-1} data-page-path="/calls">Calls</h1>
-        <p>Review call results and browser tests for this workspace.</p>
-      </header>
-      <Suspense fallback={<Loading />}><CallRecords /></Suspense>
-    </>
-  );
+export default function Calls(props: DirectoryProps) {
+  return <>
+    <header className="page-heading">
+      <h1 tabIndex={-1} data-page-path="/calls">Calls</h1>
+      <p>Review outcomes, recordings and transcripts. Browser tests stay separate from campaign metrics.</p>
+    </header>
+    <Suspense fallback={<Loading />}><CallRecords {...props} /></Suspense>
+  </>;
 }
