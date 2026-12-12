@@ -8,7 +8,7 @@ test("read-only and operational roles get only their workspace grants", () => {
     "workspace:view",
   ]);
   assert.deepEqual(workspacePermissions.filter((permission) => hasWorkspacePermission("member", permission)), [
-    "workspace:view", "contacts:import", "campaigns:manage", "calls:artifacts",
+    "workspace:view", "contacts:import", "leads:edit", "leads:opt-out", "campaigns:manage", "calls:artifacts",
   ]);
   for (const role of ["owner", "admin"]) {
     assert.ok(workspacePermissions.every((permission) => hasWorkspacePermission(role, permission)));

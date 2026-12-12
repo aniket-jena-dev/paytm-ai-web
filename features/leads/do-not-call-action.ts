@@ -7,7 +7,7 @@ import { recordDoNotCall } from "./do-not-call";
 
 export async function addToDoNotCall(leadId: string, expectedPhone: string, _state: string, form: FormData) {
   if (!z.uuid().safeParse(leadId).success || form.get("confirm") !== "on") return "Confirm the contact’s request to stop calls.";
-  const access = await getAuthorizedWorkspace("campaigns:manage");
+  const access = await getAuthorizedWorkspace("leads:opt-out");
   if (!access) return "You do not have permission to update Do Not Call.";
   try {
     const result = await recordDoNotCall(access.organizationId, access.user.id, leadId, expectedPhone);

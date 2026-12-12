@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { calls, campaigns, campaignPreviewLeads as recipients, leads, member, organization } from "@/db/schema";
 import { voiceEligibility } from "@/features/leads/audience";
 import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess, readPolicy } from "@/lib/workspace-policy";
 import { previewBatchSize, type CampaignCommand } from "./contract";
 import { campaignScope } from "./data";
 
@@ -25,10 +26,10 @@ export async function dryRunProgress(organizationId: string, campaignId: string)
 export async function applyCampaignCommand(organizationId: string, userId: string, command: CampaignCommand) {
   return db.transaction(async (tx) => {
     // Workspace membership changes and imports take the same lock.
-    await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId)).for("update");
+    const [locked] = await tx.select({ metadata: organization.metadata }).from(organization).where(eq(organization.id, organizationId)).for("update");
     const [actor] = await tx.select({ role: member.role }).from(member)
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
-    if (!hasWorkspacePermission(actor?.role, "campaigns:manage")) throw new CampaignError("Campaign management permission is required.", 403);
+    if (!locked || !canAccess(actor?.role, "campaigns:manage", readPolicy(locked.metadata))) throw new CampaignError("Campaign management permission is required.", 403);
     const scope = and(eq(campaigns.organizationId, organizationId), eq(campaigns.id, command.id));
     const [campaign] = await tx.select().from(campaigns).where(scope).for("update");
     if (!campaign) throw new CampaignError("Campaign unavailable.", 404);

@@ -19,7 +19,7 @@ import { canManageWorkspaceMember, manageableRoles, roleLabels, type WorkspaceRo
 import { editWorkspace } from "./actions";
 import { inviteRoles, type SettingsCommand } from "./validation";
 
-function useSettingsMutation() {
+export function useSettingsMutation() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -89,11 +89,11 @@ function RoleSelect({ id, name, initial, roles, pending }: {
   );
 }
 
-export function TeamSettings({ organizationId, userId, role, members, invitations, emailEnabled, search, pagination }: {
+export function TeamSettings({ organizationId, userId, role, members, invitations, invitationHours, emailEnabled, search, pagination }: {
   search: React.ReactNode; pagination: React.ReactNode;
   organizationId: string; userId: string; role: WorkspaceRole;
   members: TeamMember[]; invitations: PendingInvite[];
-  emailEnabled: boolean;
+  invitationHours: number; emailEnabled: boolean;
 }) {
   const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
   const inviteInput = useRef<HTMLInputElement>(null);
@@ -182,7 +182,7 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
       <Card id="invitations">
         <CardHeader>
           <CardTitle><h2>Workspace invitations</h2></CardTitle>
-          <CardDescription>Links expire after 48 hours. {emailEnabled ? "Choose Send email after creating an invitation." : "Copy the private link and share it with the invitee."}</CardDescription>
+          <CardDescription>New links expire after {invitationHours} hours. {emailEnabled ? "Choose Send email after creating an invitation." : "Copy the private link and share it with the invitee."}</CardDescription>
         </CardHeader>
         <CardContent className="grid min-w-0 gap-5">
           <Disclosure label="Which role should I choose?">

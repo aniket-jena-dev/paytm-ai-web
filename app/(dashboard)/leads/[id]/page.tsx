@@ -13,7 +13,7 @@ import { voiceLabels } from "@/features/leads/filters";
 import { z } from "zod";
 import Loading from "../../loading";
 
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess } from "@/lib/workspace-policy";
 import { workspaceTime } from "@/lib/directory";
 import { leadHistory, workspaceOwners } from "@/features/leads/activity";
 import { Timeline } from "@/features/leads/timeline";
@@ -25,8 +25,8 @@ async function LeadDetails({ params, searchParams }: Props) {
   const { id } = await params;
   const [lead, access, { activity }] = await Promise.all([getLead(id), getAuthorizedWorkspace("workspace:view"), searchParams]);
   if (!lead || !access) notFound();
-  const operator = hasWorkspacePermission(access.role, "campaigns:manage");
-  const artifacts = hasWorkspacePermission(access.role, "calls:artifacts");
+  const operator = canAccess(access.role, "leads:edit", access.policy);
+  const artifacts = canAccess(access.role, "calls:artifacts", access.policy);
   const [members, history] = await Promise.all([
     workspaceOwners(access.organizationId), leadHistory(access.organizationId, lead, artifacts),
   ]);
@@ -71,7 +71,7 @@ async function LeadDetails({ params, searchParams }: Props) {
             {lead.campaignId && <div><dt>Attributed campaign</dt><dd><Link className="lead-link" href={"/campaigns/" + lead.campaignId}>{lead.campaignName}</Link></dd></div>}
             {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
-          {operator && lead.phone && /^\+[1-9]\d{7,14}$/.test(lead.phone) && lead.voice !== "opted_out" &&
+          {canAccess(access.role, "leads:opt-out", access.policy) && lead.phone && /^\+[1-9]\d{7,14}$/.test(lead.phone) && lead.voice !== "opted_out" &&
             <DoNotCallForm key={lead.id} leadId={lead.id} expectedPhone={lead.phone} />}
         </CardContent>
       </Card>
@@ -87,7 +87,7 @@ async function LeadDetails({ params, searchParams }: Props) {
         </div>)}</dl></CardContent></Card>}
       </aside>
       <Timeline id={lead.id} history={history} filter={activity} operator={operator} artifacts={artifacts}
-        canShare={hasWorkspacePermission(access.role, "voice:manage")} />
+        canShare={canAccess(access.role, "calls:share", access.policy)} />
       </div>
     </>
   );

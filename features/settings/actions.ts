@@ -13,7 +13,7 @@ export async function editWorkspace(input: unknown): Promise<SettingsResult> {
   if (!result.success) return { error: result.error.issues[0]?.message ?? "Check the settings and try again." };
 
   const command = result.data;
-  const permission = command.operation === "rename" ? "workspace:manage" : "team:manage";
+  const permission = command.operation === "rename" || command.operation === "policy" ? "workspace:manage" : "team:manage";
   const access = await getAuthorizedWorkspace(permission);
   if (!access || command.organizationId !== access.organizationId) {
     return { error: "You do not have permission to change this workspace." };
@@ -28,7 +28,8 @@ export async function editWorkspace(input: unknown): Promise<SettingsResult> {
       revalidatePath("/members");
       return { message: "Invitation email queued." };
     }
-    if (outcome.message) revalidatePath(command.operation === "rename" ? "/settings" : "/members");
+    if (outcome.message && command.operation === "policy") revalidatePath("/", "layout");
+    else if (outcome.message) revalidatePath(command.operation === "rename" ? "/settings" : "/members");
     return outcome;
   } catch {
     if (command.operation === "email") return { error: "Unable to queue the email. Try again or share the copy link privately." };

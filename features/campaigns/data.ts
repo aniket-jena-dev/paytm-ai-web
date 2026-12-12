@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agentRevisions, agents, campaigns, leads, member, organization } from "@/db/schema";
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess, readPolicy } from "@/lib/workspace-policy";
 import type { CampaignDraft } from "./contract";
 
 import { leadScope, voiceEligibility } from "@/features/leads/audience";
@@ -42,11 +42,11 @@ export async function getCampaign(organizationId: string, id: string) {
 
 export async function createCampaignDraft(organizationId: string, userId: string, input: CampaignDraft) {
   return db.transaction(async (tx) => {
-    await tx.select({ id: organization.id }).from(organization)
+    const [locked] = await tx.select({ metadata: organization.metadata }).from(organization)
       .where(eq(organization.id, organizationId)).for("update");
     const [actor] = await tx.select({ role: member.role }).from(member)
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
-    if (!actor || !hasWorkspacePermission(actor.role, "campaigns:manage")) return { status: "forbidden" } as const;
+    if (!actor || !locked || !canAccess(actor.role, "campaigns:manage", readPolicy(locked.metadata))) return { status: "forbidden" } as const;
 
     const [revision] = await tx.select({ id: agentRevisions.id, agentId: agentRevisions.agentId })
       .from(agentRevisions).where(and(

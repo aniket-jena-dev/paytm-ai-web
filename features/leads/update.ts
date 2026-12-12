@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { leadActivities, leads, member, organization, user } from "@/db/schema";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess, readPolicy } from "@/lib/workspace-policy";
 import { leadStages } from "./stages";
 
 const text = (max: number) => z.string().trim().max(max).refine(value => !value.includes("\0"));
@@ -17,7 +17,7 @@ const change = z.discriminatedUnion("kind", [
 ]);
 
 export async function updateLead(id: string, form: FormData) {
-  const access = await getAuthorizedWorkspace("campaigns:manage");
+  const access = await getAuthorizedWorkspace("leads:edit");
   const parsed = change.safeParse(Object.fromEntries(form));
   if (!access || !z.uuid().safeParse(id).success) return "You cannot update this lead.";
   if (!parsed.success) return "Check your entry and try again.";
@@ -25,10 +25,10 @@ export async function updateLead(id: string, form: FormData) {
   const data = parsed.data;
   try {
     const error = await db.transaction(async tx => {
-      await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId)).for("update");
+      const [locked] = await tx.select({ metadata: organization.metadata }).from(organization).where(eq(organization.id, organizationId)).for("update");
       const members = await tx.select({ id: member.userId, role: member.role, name: user.name }).from(member)
         .innerJoin(user, eq(member.userId, user.id)).where(eq(member.organizationId, organizationId));
-      if (!hasWorkspacePermission(members.find(m => m.id === actor.id)?.role, "campaigns:manage")) return "Permission denied.";
+      if (!locked || !canAccess(members.find(m => m.id === actor.id)?.role, "leads:edit", readPolicy(locked.metadata))) return "Permission denied.";
       const scope = and(eq(leads.organizationId, organizationId), eq(leads.id, id), isNull(leads.deletedAt));
       const [lead] = await tx.select().from(leads).where(scope).for("update");
       if (!lead) return "Lead unavailable.";

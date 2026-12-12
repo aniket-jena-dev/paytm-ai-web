@@ -11,7 +11,7 @@ export async function recordDoNotCall(organizationId: string, userId: string, le
     await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId)).for("update");
     const [actor] = await tx.select({ role: member.role }).from(member)
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
-    if (!hasWorkspacePermission(actor?.role, "campaigns:manage")) return "forbidden";
+    if (!hasWorkspacePermission(actor?.role, "leads:opt-out")) return "forbidden";
 
     const [lead] = await tx.select({ phone: leads.phone }).from(leads)
       .where(and(eq(leads.organizationId, organizationId), eq(leads.id, leadId), isNull(leads.deletedAt))).for("update");

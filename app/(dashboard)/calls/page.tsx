@@ -6,7 +6,7 @@ import { PhoneCallIcon as Phone } from "@phosphor-icons/react/dist/ssr/PhoneCall
 import { ArticleIcon as ScrollText } from "@phosphor-icons/react/dist/ssr/Article";
 import { z } from "zod";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess } from "@/lib/workspace-policy";
 import { listCalls } from "@/features/voice/call-records";
 import { directoryQuery, durationLabel, pageSize, workspaceTime, type DirectoryProps } from "@/lib/directory";
 import { DirectoryPages, DirectorySearch } from "@/components/directory-tools";
@@ -26,7 +26,7 @@ async function CallRecords({ searchParams }: DirectoryProps) {
   const access = await getAuthorizedWorkspace("workspace:view");
   if (!access) return <WorkspaceEmpty icon={<Phone weight="duotone" aria-hidden="true" />} title="Choose a workspace"
     description="Select a workspace to view its call history." />;
-  const artifacts = hasWorkspacePermission(access.role, "calls:artifacts");
+  const artifacts = canAccess(access.role, "calls:artifacts", access.policy);
   const params = await searchParams;
   const { q, page, choice } = directoryQuery(params);
   const agent = z.uuid().safeParse(params.agent).data;

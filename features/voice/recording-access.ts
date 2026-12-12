@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, leads, member, organization } from "@/db/schema";
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess, readPolicy } from "@/lib/workspace-policy";
 import { browserRecordingKey } from "./contract";
 
 // The current service retrieves WAVs by call UUID and derives the object key itself.
@@ -21,10 +21,10 @@ export async function findRecording(organizationId: string, id: string) {
 
 export async function changeRecordingLink(organizationId: string, userId: string, id: string, revoke: boolean) {
   return db.transaction(async tx => {
-    await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId)).for("update");
+    const [locked] = await tx.select({ metadata: organization.metadata }).from(organization).where(eq(organization.id, organizationId)).for("update");
     const [actor] = await tx.select({ role: member.role }).from(member)
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
-    if (!hasWorkspacePermission(actor?.role, "voice:manage")) return null;
+    if (!locked || !canAccess(actor?.role, "calls:share", readPolicy(locked.metadata))) return null;
     const [call] = await tx.select({ id: calls.id }).from(calls).leftJoin(leads, linkedLead)
       .where(and(shareable, eq(calls.organizationId, organizationId), eq(calls.id, id),
         eq(calls.recordingObjectKey, browserRecordingKey(id)))).for("update", { of: calls });

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { UserPlusIcon as UserPlus } from "@phosphor-icons/react/dist/ssr/UserPlus";
 import Loading from "../loading";
 
-const expiryFormatter = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const expiryFormatter = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 async function MembersContent({ searchParams }: DirectoryProps) {
   const access = await getAuthorizedWorkspace("team:manage");
@@ -31,13 +31,13 @@ async function MembersContent({ searchParams }: DirectoryProps) {
         <p>Your role is {roleLabels[access.role]}. You can manage {access.role === "owner" ? "all other members" : "members and viewers"}.</p>
       </header>
       <TeamSettings key={access.organizationId} organizationId={access.organizationId} userId={access.user.id}
-        role={access.role} members={members.slice(0, pageSize)} emailEnabled={isInviteEmailConfigured()}
+        role={access.role} invitationHours={access.policy.invitationHours} members={members.slice(0, pageSize)} emailEnabled={isInviteEmailConfigured()}
         search={<DirectorySearch path="/members" placeholder="Search members by name or email" values={{ q, role }}
           filters={[{ name: "role", label: "All roles", options: roleLabels }]} />}
         pagination={<DirectoryPages path="/members" values={{ q, role }} page={page} more={members.length > pageSize} label="Member pages" />}
         invitations={invitations.filter((invite) => invite.role && roles.includes(invite.role))
           .map((invite) => ({ id: invite.id, role: invite.role, email: invite.email,
-            expiry: expiryFormatter.format(invite.expiresAt), url: buildInvitationLink(invite.id), emailStatus: invite.emailStatus }))} />
+            expiry: expiryFormatter.format(invite.expiresAt) + " IST", url: buildInvitationLink(invite.id), emailStatus: invite.emailStatus }))} />
     </div>
   );
 }

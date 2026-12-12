@@ -6,16 +6,19 @@ export const workspacePermissions = [
   "workspace:manage",
   "team:manage",
   "contacts:import",
+  "leads:edit",
+  "leads:opt-out",
   "campaigns:manage",
   "voice:manage",
   "calls:artifacts",
+  "calls:share",
 ] as const;
 export type WorkspacePermission = (typeof workspacePermissions)[number];
 
 const grants = {
   owner: workspacePermissions,
   admin: workspacePermissions,
-  member: ["workspace:view", "contacts:import", "campaigns:manage", "calls:artifacts"],
+  member: ["workspace:view", "contacts:import", "leads:edit", "leads:opt-out", "campaigns:manage", "calls:artifacts"],
   viewer: ["workspace:view"],
 } as const satisfies Record<WorkspaceRole, readonly WorkspacePermission[]>;
 

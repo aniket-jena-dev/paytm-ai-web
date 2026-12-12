@@ -1,15 +1,15 @@
 import "server-only";
 
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pageSize } from "@/lib/directory";
-import { invitation, invitationEmail, member, organization, session, user } from "@/db/schema";
+import { calls, invitation, invitationEmail, member, organization, session, user } from "@/db/schema";
+import { readPolicy, updatePolicy } from "@/lib/workspace-policy";
 import { getServerEnvironment } from "@/lib/env";
 import { canManageWorkspaceMember, hasWorkspacePermission, manageableRoles } from "@/lib/workspace-permissions";
 import type { SettingsCommand, SettingsResult } from "./validation";
 
-const invitationLifetime = 48 * 60 * 60 * 1000;
 const emailRetryWindow = 15 * 60 * 1000;
 
 function inviteSignature(id: string) {
@@ -94,14 +94,26 @@ export async function mutateWorkspace(userId: string, command: SettingsCommand):
   return db.transaction(async (tx) => {
     const workspaceId = command.organizationId;
     // All application membership changes use this workspace lock, including acceptance.
-    const [workspace] = await tx.select({ id: organization.id, name: organization.name }).from(organization)
+    const [workspace] = await tx.select({ id: organization.id, name: organization.name, metadata: organization.metadata }).from(organization)
       .where(eq(organization.id, workspaceId)).for("update");
     if (!workspace) return { error: "Workspace unavailable." };
 
     const [actor] = await tx.select({ role: member.role }).from(member)
       .where(and(eq(member.organizationId, workspaceId), eq(member.userId, userId)));
-    const permission = command.operation === "rename" ? "workspace:manage" : "team:manage";
+    const permission = command.operation === "rename" || command.operation === "policy" ? "workspace:manage" : "team:manage";
     if (!actor || !hasWorkspacePermission(actor.role, permission)) return { error: "You do not have permission to change this workspace." };
+
+    if (command.operation === "policy") {
+      if (actor.role !== "owner") return { error: "Only workspace owners can change access policies." };
+      const metadata = updatePolicy(workspace.metadata, command.expected, command.policy);
+      if (!metadata) return { error: "Another owner changed these settings. Refresh to review their changes." };
+      await tx.update(organization).set({ metadata }).where(eq(organization.id, workspaceId));
+      if (!command.policy.recordingLinks) {
+        await tx.update(calls).set({ shareDigest: null, shareExpiresAt: null })
+          .where(and(eq(calls.organizationId, workspaceId), isNotNull(calls.shareDigest)));
+      }
+      return { message: "Workspace controls saved." };
+    }
 
     if (command.operation === "rename") {
       await tx.update(organization).set({ name: command.name }).where(eq(organization.id, workspaceId));
@@ -146,7 +158,7 @@ export async function mutateWorkspace(userId: string, command: SettingsCommand):
       if (pendingInvitations >= 100) return { error: "Revoke an existing invitation before creating another." };
       await tx.insert(invitation).values({
         organizationId: workspaceId, inviterId: userId, email: command.email, role: command.role,
-        expiresAt: new Date(now.getTime() + invitationLifetime),
+        expiresAt: new Date(now.getTime() + readPolicy(workspace.metadata).invitationHours * 3_600_000),
       });
       return { message: "Invitation created. Copy the link to share it privately." };
     }

@@ -9,7 +9,7 @@ import { browserRecordingKey, callTranscript } from "@/features/voice/contract";
 import { RecordingPlayer } from "@/features/voice/recording-player";
 import { RecordingActions } from "@/features/voice/recording-actions";
 import { Transcript } from "@/features/voice/transcript";
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess } from "@/lib/workspace-policy";
 import { RefreshCall } from "@/features/voice/refresh-call";
 import { durationLabel, workspaceTime } from "@/lib/directory";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
@@ -29,7 +29,7 @@ async function CallContent({ params }: Props) {
   const src = "/api/voice/recordings/" + call.id;
   const agent = call.name ?? "Agent";
   const actions = <RecordingActions id={id} turns={transcript} recorded={recorded} agent={agent}
-    sharing={call.sharing} canShare={hasWorkspacePermission(access.role, "voice:manage")} />;
+    sharing={call.sharing} canShare={canAccess(access.role, "calls:share", access.policy)} />;
   const awaiting = ["connecting", "connected", "ending"].includes(call.status) ||
     (call.justEnded &&
       ((call.captureRequested && !recorded) || ((call.captureRequested || call.transcriptRequested) && !transcript)));

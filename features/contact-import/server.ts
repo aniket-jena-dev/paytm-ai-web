@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { contactImports, leads, member, organization } from "@/db/schema";
 import { getServerEnvironment } from "@/lib/env";
-import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { canAccess, readPolicy } from "@/lib/workspace-policy";
 import { ImportError, importOptions, type ContactFile, type ImportOptions, type ImportReceipt, type ReviewedRow } from "./contract";
 import { lookupKeys, normalizeRows, reviewRows, summarize } from "./review";
 
@@ -116,11 +116,11 @@ export async function confirmContactImport(workspace: Workspace, file: ContactFi
 
   return db.transaction(async (tx) => {
     // Serialize imports within this tenant so concurrent confirmations see earlier inserts.
-    await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, organizationId)).for("update");
+    const [locked] = await tx.select({ metadata: organization.metadata }).from(organization).where(eq(organization.id, organizationId)).for("update");
     const [membership] = await tx.select({ role: member.role }).from(member).where(and(
       eq(member.organizationId, organizationId), eq(member.userId, workspace.user.id),
     ));
-    if (!membership || !hasWorkspacePermission(membership.role, "contacts:import")) {
+    if (!membership || !locked || !canAccess(membership.role, "contacts:import", readPolicy(locked.metadata))) {
       throw new StaleImportError("Your workspace access changed. Reload the page.");
     }
 
