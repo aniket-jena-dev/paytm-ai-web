@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PAI | A first investment conversation with Meera</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #e9f0f6; color: #11283f; font: 16px/1.43 "Segoe UI", sans-serif }
+    article { max-width: 850px; margin: 30px auto; background: #fff }
+    header, footer { background: #10253b; color: #f9f9f9; padding: 26px 38px }
+    nav, .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px }
+    .byline { justify-content: space-between; font-size: .9em; color: #7fc8f8; font-weight: 600 }
+    h1, h2, p, blockquote { margin: 0 }
+    h1 { font-size: 2.05em; line-height: 1.15; letter-spacing: -.035em; margin: .52em 0 .28em }
+    h1 span { color: #ffe45e }
+    h2 { font-size: 1.14em; line-height: 1.2; margin-bottom: .38em; color: #124f7c }
+    blockquote { border-left: 4px solid #ff6392; padding-left: 13px; font-size: 1.08em }
+    main { padding: 0 38px }
+    section { border-top: 1px solid #c8d9ea; padding: 17px 0 }
+    section:first-child { border: none }
+    section p + p { margin-top: .5em }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 26px }
+    .pilot { padding: 15px 18px; background: #e4f3fe; border: none }
+    a { color: #124f7c; text-underline-offset: 3px }
+    footer a { color: #7fc8f8; font-weight: 600 }
+    footer a:first-child { color: #ffe45e }
+    footer { padding-block: 18px }
+    footer p { font-size: .86em; margin-top: 7px }
+    .sources { font-size: .8em; color: #476178; padding: 12px 0 }
+    .sources a { margin-right: 12px }
+    @media screen and (max-width: 650px) {
+      article { margin: 0 }
+      header, footer, main { padding-inline: 21px }
+      .pair { grid-template-columns: 1fr; gap: 18px }
+      h1 { font-size: 1.85em }
+      .sources, nav { line-height: 2 }
+    }
+    @page { size: A4; margin: 0 }
+    @media print {
+      body { font-size: 10.65pt; line-height: 1.35; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      article { margin: 0; min-height: 296.5mm; display: flex; flex-direction: column }
+      header { padding-block: 23px }
+      section { padding-block: 12px }
+      footer { margin-top: auto }
+    }
+  </style>
+</head>
+<body>
+  <article>
+    <header>
+      <div class="byline"><span>Team PAI &nbsp; / &nbsp; Aniket Jena</span><span>Paytm Build for India AI Hackathon &nbsp; / &nbsp; Theme 5 · Investments and Wealth</span></div>
+      <h1><span>PAI</span> &nbsp; Ask Meera before your first SIP</h1>
+      <blockquote>“FD mein toh interest fixed hai. SIP mein bhi? Can you explain that in English?”</blockquote>
+    </header>
+    <main>
+      <section class="pair">
+        <div>
+          <h2>Where savers get stuck</h2>
+          <p>A saver who knows fixed deposits or gold opens a mutual fund page. She sees a monthly amount and wonders whether the return is fixed too. She can search an FAQ or call a friend. If the answer is full of jargon, the simplest choice is to close the app.</p>
+        </div>
+        <div>
+          <h2>What Meera does</h2>
+          <p>Meera, PAI’s AI voice assistant, follows the question across English and Hinglish, even when the saver interrupts. She answers in the requested language and remembers the comparison with a fixed deposit. The saver decides whether to continue.</p>
+        </div>
+      </section>
+      <section>
+        <h2>An example of Meera’s reply</h2>
+        <p>“You can fix how much you invest each month. That’s what a systematic investment plan, or SIP, does. The return can change, and the fund can lose money. Would you like an example?”</p>
+      </section>
+      <section>
+        <h2>How many savers could Paytm reach?</h2>
+        <p>SEBI reports that <strong>53% of Indian households</strong> know about mutual funds or ETFs, while <strong>6.7% invest</strong>. Applied to 33.72 crore households, that gap represents about 15.6 crore households. It includes people with no intention of investing.</p>
+        <p><strong>18-month scenario.</strong> Assume 10 lakh first-time savers visit an eligible Paytm screen and 10% start a conversation. That gives 1 lakh users. A lift of five percentage points in onboarding would mean <strong>5,000 additional completions</strong>, or 0.5% of the eligible group. Paytm traffic and opt-in data would test those assumptions.</p>
+      </section>
+      <section class="pair">
+        <div>
+          <h2>Why Paytm</h2>
+          <p>Paytm could offer help at the point of hesitation, then let the saver return to Paytm Money to finish onboarding. A team could review consented calls to learn which explanations work and compare the cost per extra completion with human follow-up.</p>
+        </div>
+        <div>
+          <h2>Who handles regulated steps?</h2>
+          <p>Paytm Money would review scripts under SEBI rules and handle KYC and orders through its existing process. Meera gives no fund picks or guarantees and never takes credentials or places orders. The pilot needs separate recording consent, a deletion schedule and privacy review under India’s DPDP framework.</p>
+        </div>
+      </section>
+      <section class="pilot">
+        <h2>A 45-day test with one decision rule</h2>
+        <p>Randomly assign 2,000 consenting first-time savers to the current help page or the same page with Meera. Measure the share in each group who complete verified onboarding within seven days of assignment. <strong>Continue only if Meera lifts that rate by at least five percentage points.</strong> Stop immediately on a confirmed advice or privacy breach.</p>
+      </section>
+      <section>
+        <h2>What the pilot needs</h2>
+        <p>One engineer, a bilingual reviewer, Paytm Money’s product and compliance leads, an opt-in screen and pseudonymous completion events. Proposed incremental budget of ₹1 lakh covers voice usage, review and testing, assuming existing staff. Start in-app without outbound calls.</p>
+      </section>
+      <nav class="sources" aria-label="Sources">
+        <a href="https://www.sebi.gov.in/sebi_data/attachdocs/feb-2026/1771589239574.pdf#page=2">SEBI participation figures</a>
+        <a href="https://www.sebi.gov.in/sebi_data/commondocs/jan-2026/Investor%20Survey%202025%20Main%20Report.pdf#page=32">Household base</a>
+        <a href="https://www.paytmmoney.com/blog/regulatory-update-regarding-your-direct-mutual-funds-investments/">Paytm Money fund route</a>
+        <a href="https://www.meity.gov.in/documents/act-and-policies">MeitY privacy rules</a>
+      </nav>
+    </main>
+    <footer>
+      <nav aria-label="Prototype and source">
+        <a href="https://paytm-ai-web.vercel.app/">Open PAI dashboard</a>
+        <a href="https://github.com/aniket-jena-dev/paytm-ai-web">GitHub dashboard</a>
+        <a href="https://github.com/aniket-jena-dev/paytm-ai-voice-agent-service">GitHub voice service</a>
+      </nav>
+      <p>Independent hackathon prototype. Sign in to test a browser call or rehearse a campaign with synthetic leads. Campaigns are simulated. Paytm onboarding integration is proposed.</p>
+    </footer>
+  </article>
+</body>
+</html>

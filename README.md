@@ -2,6 +2,16 @@
 
 An organization workspace for the Paytm Build for India AI Hackathon. The overview reads lead, campaign, call, and conversion records from PostgreSQL.
 
+[One-page proposal](https://paytm-ai-web.vercel.app/pai-pitch.html) · [Download PDF](public/pai-pitch.pdf) · [Dashboard](https://paytm-ai-web.vercel.app/) · [Voice service source](https://github.com/aniket-jena-dev/paytm-ai-voice-agent-service)
+
+The proposal focuses on first-time investors. The working prototype demonstrates an English and Hinglish browser conversation and a separate campaign rehearsal. Follow the [demo steps](docs/pitch-readiness.md) with synthetic contacts. The dashboard requires sign-in and a workspace. No real investment order or campaign call is placed during a rehearsal.
+
+## Workspace controls
+
+In Settings, owners can limit member imports, lead edits and notes, campaign management, and access to recordings and transcripts independently. Members retain the ability to record opt-outs. Owners can set a lifetime of 12, 24, 48 or 72 hours for new invitations. Turning off public recording links revokes existing links for that workspace. Sign-in and private playback permissions remain separate.
+
+Settings use the `paiPolicy` key in Better Auth organization metadata. Workspaces without this key keep the existing role grants, 48-hour invitation lifetime and one-hour public recording links. Concurrent edits are checked under the workspace lock.
+
 ## Local setup
 
 Use Node.js 22.18+ and pnpm 10.11.0. Start PostgreSQL and create a database. Copy `.env.example` to `.env.local` and configure `DATABASE_URL`, `BETTER_AUTH_URL`, and a random `BETTER_AUTH_SECRET` of at least 32 characters.
