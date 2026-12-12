@@ -5,6 +5,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimpl
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/ssr/ShareNetwork";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Turn } from "./timing";
 
@@ -58,7 +59,7 @@ export function RecordingActions({ id, recorded, turns, canShare, sharing, agent
       <p className="text-sm text-muted-foreground">Anyone with the link can listen to and save this audio for one hour. Only share with permission. The transcript stays private.</p>
       {shared && <p className="text-xs">Creating a new link invalidates the previous one.</p>}
       <Button disabled={busy} onClick={() => share(false)}>{shared ? "Replace and copy link" : "Copy public link"}</Button>
-      {link && <input aria-label="Public recording link" readOnly value={link} onFocus={e => e.target.select()} className="min-w-0 rounded-md border p-2 text-xs" />}
+      {link && <Input aria-label="Public recording link" readOnly value={link} onFocus={e => e.target.select()} />}
       {shared && <Button disabled={busy} variant="outline" onClick={() => share(true)}>Revoke link</Button>}
     </PopoverContent></Popover>}
   </div>;

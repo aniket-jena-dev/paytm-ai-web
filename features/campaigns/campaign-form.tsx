@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -75,8 +76,7 @@ export function CampaignForm({ agents, filters }: { agents: PublishedAgent[]; fi
               </Field>
               <Field>
                 <FieldLabel htmlFor="campaign-description">Description (optional)</FieldLabel>
-                <textarea id="campaign-description" name="description" maxLength={1000} rows={3}
-                  className="min-w-0 rounded-lg border border-control bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30" />
+                <Textarea id="campaign-description" name="description" maxLength={1000} rows={3} />
               </Field>
               <Field>
                 <FieldLabel htmlFor="campaign-agent">Published voice agent</FieldLabel>

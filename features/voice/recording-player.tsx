@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { Slider } from "@/components/ui/slider";
 
 const speeds = ["0.75", "1", "1.25", "1.5", "2"];
 
@@ -141,11 +142,11 @@ export function RecordingPlayer({ src, label = "Recording", seconds = 0, actions
           disabled={loading && !playing}>
           {loading ? <Spinner /> : playing ? <Pause weight="duotone" aria-hidden="true" /> : <Play weight="duotone" aria-hidden="true" />}
         </Button>
-        <input type="range" aria-label="Recording position"
+        <Slider aria-label="Recording position"
           aria-valuetext={`${timestamp(position)} of ${timestamp(duration)}`}
-          min={0} max={duration || 1} step={0.1} value={position} disabled={!duration || error}
-          onChange={(event) => seek(event.target.valueAsNumber)}
-          className="min-w-0 flex-1 accent-primary disabled:opacity-50" />
+          min={0} max={duration || 1} step={0.1} value={[position]} disabled={!duration || error}
+          onValueChange={([next]) => seek(next)}
+          className="min-h-9 min-w-0 flex-1" />
         <output className="shrink-0 text-xs tabular-nums text-muted-foreground">{timestamp(position)} / {duration ? timestamp(duration) : "—"}</output>
       </div>
       <div className="flex flex-wrap items-center gap-2">

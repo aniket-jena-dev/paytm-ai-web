@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/disclosure";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -184,14 +185,13 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
           <CardDescription>Links expire after 48 hours. {emailEnabled ? "Choose Send email after creating an invitation." : "Copy the private link and share it with the invitee."}</CardDescription>
         </CardHeader>
         <CardContent className="grid min-w-0 gap-5">
-          <details className="text-sm text-muted-foreground">
-            <summary className="w-fit cursor-pointer font-medium text-foreground">Which role should I choose?</summary>
+          <Disclosure label="Which role should I choose?">
             <ul className="mt-2 grid gap-1">
               {roles.includes("admin") && <li><strong>Admin</strong> manages agents, settings, members and viewers.</li>}
               <li><strong>Member</strong> imports contacts, manages campaigns and reviews recordings and transcripts.</li>
               <li><strong>Viewer</strong> can read workspace data and call results without access to recordings or transcripts.</li>
             </ul>
-          </details>
+          </Disclosure>
           <form onSubmit={invite}>
             <FieldGroup className="grid items-end gap-3 sm:grid-cols-[1fr_minmax(8rem,auto)_auto]">
               <Field>

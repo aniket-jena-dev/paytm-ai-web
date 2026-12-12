@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useRecording } from "./recording-player";
+import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/disclosure";
 import { estimateCues, timestamp, type Cue, type Turn } from "./timing";
 
 export function Transcript({ src, turns, agent, seconds }: {
@@ -38,8 +40,9 @@ export function Transcript({ src, turns, agent, seconds }: {
         <span className="leading-relaxed">{turn.text}</span></>;
       const style = "grid w-full gap-1 rounded-lg p-3 text-left [overflow-wrap:anywhere] @lg/transcript:grid-cols-[9rem_1fr]";
       return <li key={index} className="@container/transcript" aria-current={current ? "time" : undefined}>
-        {src && start !== undefined ? <button type="button" onClick={() => state.toggle({ src, path, label: agent, seconds }, start)}
-          className={style + (current ? " bg-accent ring-1 ring-inset ring-ring" : " hover:bg-muted")}>{text}</button>
+        {src && start !== undefined ? <Button type="button" variant={current ? "secondary" : "ghost"}
+          onClick={() => state.toggle({ src, path, label: agent, seconds }, start)}
+          className={style + " h-auto items-start justify-stretch whitespace-normal font-normal" + (current ? " ring-1 ring-inset ring-ring" : "")}>{text}</Button>
           : <div className={style}>{text}</div>}
       </li>;
     })}</ol>
@@ -47,9 +50,5 @@ export function Transcript({ src, turns, agent, seconds }: {
 }
 
 export function LeadTranscript(props: Parameters<typeof Transcript>[0]) {
-  const [open, setOpen] = useState(false);
-  return <details onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary className="cursor-pointer text-sm font-medium text-secondary-foreground">View transcript</summary>
-    {open && <Transcript {...props} />}
-  </details>;
+  return <Disclosure label="View transcript"><Transcript {...props} /></Disclosure>;
 }

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Disclosure } from "@/components/disclosure";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -77,9 +79,9 @@ function ReviewTable({ preview }: { preview: ContactPreview }) {
                 <p>{row.phone}</p><p>{row.email}</p>{!row.phone && !row.email && "—"}
               </TableCell>
               <TableCell>
-                {Object.keys(row.customFields ?? {}).length ? <details><summary className="cursor-pointer">View fields</summary>
+                {Object.keys(row.customFields ?? {}).length ? <Disclosure label="View fields">
                   <dl className="grid gap-1 whitespace-normal break-words">{Object.entries(row.customFields ?? {}).map(([key, value]) =>
-                    <div key={key}><dt className="font-medium">{key}</dt><dd>{value}</dd></div>)}</dl></details> : "—"}
+                    <div key={key}><dt className="font-medium">{key}</dt><dd>{value}</dd></div>)}</dl></Disclosure> : "—"}
               </TableCell>
               <TableCell className="max-w-64 whitespace-normal">
                 {badge(row.status)}<p className="mt-1 text-xs text-muted-foreground">{row.reason}</p>
@@ -258,11 +260,14 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
               <legend className="mb-2 font-medium">Additional lead fields</legend>
               <p className="mb-2 text-sm text-muted-foreground">Keep selected columns on the lead profile. Remove any sensitive data before uploading.</p>
               <div className="flex flex-wrap gap-3">{extraColumns(inspection.headers, mapping).map(({ index, label, privateField }) =>
-                <label className="flex items-center gap-2" key={index}>
-                  <input type="checkbox" disabled={privateField} checked={!privateField && !ignored.includes(index)} onChange={(event) => {
-                    setIgnored(event.target.checked ? ignored.filter((item) => item !== index) : [...ignored, index]);
+                <Field orientation="horizontal" key={index} data-disabled={privateField || !!busy}
+                  className="w-fit max-w-full rounded-xl border px-3 has-[[data-state=checked]]:border-control has-[[data-state=checked]]:bg-secondary">
+                  <Checkbox id={"extra-" + index} disabled={privateField || !!busy} checked={!privateField && !ignored.includes(index)} onCheckedChange={(checked) => {
+                    setIgnored(checked === true ? ignored.filter((item) => item !== index) : [...ignored, index]);
                     setPreview(undefined); setReceipt(undefined);
-                  }} />{label}{privateField && " (excluded)"}</label>)}</div>
+                  }} />
+                  <FieldLabel htmlFor={"extra-" + index} className="min-h-11 cursor-pointer [overflow-wrap:anywhere]">{label}{privateField && " (excluded)"}</FieldLabel>
+                </Field>)}</div>
             </fieldset>}
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={!inspection?.rowCount || !!busy}>Preview contacts</Button>

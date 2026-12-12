@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -72,7 +73,7 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
       {dirty && <p className="text-sm text-muted-foreground">Save the time window to use the dry run controls.</p>}
       {progress.total > 0 && <div>
         <p className="font-medium">{progress.checked} of {progress.total} checked</p>
-        <progress className="w-full accent-primary" value={progress.checked} max={progress.total} aria-label="Dry run progress" />
+        <Progress value={progress.checked} max={progress.total} aria-label="Dry run progress" />
         <dl className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
           {[
             ["Ready for dry run", progress.eligible], ["Do not call", progress.optedOut],

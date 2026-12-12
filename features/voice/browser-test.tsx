@@ -1,6 +1,7 @@
 "use client";
 
 import { ChoiceSelect } from "@/components/choice-select";
+import { Slider } from "@/components/ui/slider";
 import { Field, FieldLabel } from "@/components/ui/field";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -73,6 +74,7 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
   const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(100);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("");
   const [capture, setCapture] = useState("off");
@@ -219,7 +221,16 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
       <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {/* This stream is a live call with no prerecorded audio. */}
-      <audio ref={output} controls={active} autoPlay aria-label="Agent audio" className="max-w-full" />
+      <audio ref={output} autoPlay aria-label="Agent audio" />
+      {active && <div className="flex items-center gap-3">
+        <span className="text-xs text-muted-foreground">Agent volume</span>
+        <Slider value={[volume]} min={0} max={100} aria-label="Agent volume" aria-valuetext={volume + "%"}
+          className="min-h-9 min-w-0 flex-1" onValueChange={([next]) => {
+            if (output.current) output.current.volume = next / 100;
+            setVolume(next);
+          }} />
+        <output className="text-xs tabular-nums">{volume}%</output>
+      </div>}
       <div className="flex flex-wrap gap-2">
         {active && playbackBlocked && (
           <Button type="button" variant="outline" onClick={() => { if (running.current) void playAudio(running.current); }}>

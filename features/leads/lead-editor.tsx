@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/choice-select";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { leadStages } from "./stages";
 import { updateLead } from "./update";
 
@@ -60,8 +61,7 @@ export function LeadNote({ id }: { id: string }) {
   return <form onSubmit={submit} className="grid gap-2 border-t pt-4">
     <input type="hidden" name="kind" value="note" />
     <FieldLabel htmlFor="note">Workspace note</FieldLabel>
-    <textarea id="note" name="note" maxLength={2000} required rows={2} disabled={pending}
-      className="min-w-0 rounded-lg border border-input bg-transparent p-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+    <Textarea id="note" name="note" maxLength={2000} required rows={2} disabled={pending}
       placeholder="Add context for the next follow-up…" />
     {error && <p role="alert" className="text-destructive">{error}</p>}
     <Button className="justify-self-end" disabled={pending}>{pending ? "Saving…" : "Add note"}</Button>
