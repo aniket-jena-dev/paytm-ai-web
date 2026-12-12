@@ -9,13 +9,17 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@google-cloud/cloud-sql-connector": "^1.13.1",
     "@google-cloud/storage": "^9.0.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@vercel/oidc": "^6.0.0",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.4",
+    "google-auth-library": "^11.4.0",
     "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.89.0",
     "motion": "^12.43.0",
