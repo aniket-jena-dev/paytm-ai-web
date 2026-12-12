@@ -52,71 +52,71 @@
 
 :root {
   --font-pai: "Segoe UI", system-ui, sans-serif;
-  --rose-bud: #f9b79f;
-  --wewak: #f1a8a2;
-  --zinnwaldite: #eebeb4;
-  --marzipan: #f7d19c;
-  --dairy-cream: #f9e2b4;
-  --background: color-mix(in srgb, var(--dairy-cream) 24%, white);
-  --foreground: #332329;
+  --blue: #5aa9e6;
+  --sky: #7fc8f8;
+  --snow: #f9f9f9;
+  --sun: #ffe45e;
+  --pink: #ff6392;
+  --background: var(--snow);
+  --foreground: #11283f;
   --card: #fff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: var(--rose-bud);
-  --primary-foreground: #332329;
-  --secondary: color-mix(in srgb, var(--zinnwaldite) 36%, var(--card));
-  --secondary-foreground: #74363b;
-  --muted: color-mix(in srgb, var(--zinnwaldite) 22%, var(--card));
-  --muted-foreground: #6a5358;
+  --primary: var(--blue);
+  --primary-foreground: #081d31;
+  --secondary: color-mix(in srgb, var(--sky) 24%, var(--card));
+  --secondary-foreground: #124f7c;
+  --muted: color-mix(in srgb, var(--sky) 11%, var(--card));
+  --muted-foreground: #476178;
   --accent: var(--secondary);
   --accent-foreground: var(--secondary-foreground);
-  --destructive: #a82c35;
-  --border: #e8d5ce;
-  --input: #b19692;
-  --control: #896965;
+  --destructive: #92103f;
+  --border: #d8e3ed;
+  --input: #879fb3;
+  --control: #607d95;
   --scroll-thumb: color-mix(in srgb, var(--control) 82%, var(--primary));
   --scroll-hover: var(--ring);
-  --selected-ink: #74363b;
+  --selected-ink: #124f7c;
   --selected-fill: var(--secondary);
-  --ring: #853f43;
-  --chart-1: var(--rose-bud);
-  --chart-2: var(--wewak);
-  --chart-3: var(--zinnwaldite);
-  --chart-4: var(--marzipan);
-  --chart-5: var(--dairy-cream);
+  --ring: #0d609b;
+  --chart-1: var(--blue);
+  --chart-2: var(--sky);
+  --chart-3: var(--pink);
+  --chart-4: var(--sun);
+  --chart-5: var(--secondary-foreground);
   --radius: 0.625rem;
   --page-title-size: 1.75rem;
   --section-title-size: 1rem;
   --label-size: 0.8125rem;
   --value-size: 1.375rem;
   --section-gap: 0.875rem;
-  --sidebar: #30242a;
-  --sidebar-foreground: #f1ded7;
-  --sidebar-primary: var(--wewak);
-  --sidebar-primary-foreground: #30242a;
-  --sidebar-accent: #573b45;
-  --sidebar-accent-foreground: #fff2ed;
-  --sidebar-border: #765158;
-  --sidebar-ring: var(--wewak);
+  --sidebar: #10253b;
+  --sidebar-foreground: #dfedf8;
+  --sidebar-primary: var(--sky);
+  --sidebar-primary-foreground: #10253b;
+  --sidebar-accent: #214563;
+  --sidebar-accent-foreground: var(--snow);
+  --sidebar-border: #405f7b;
+  --sidebar-ring: var(--sky);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --background: #21191e;
-  --foreground: #f7ebe5;
-  --card: #30242b;
-  --secondary: #49333c;
-  --secondary-foreground: var(--rose-bud);
-  --muted: #3c2c34;
-  --muted-foreground: #dcc2bf;
-  --destructive: #ffadb4;
-  --border: #58414b;
-  --input: #8a6b76;
-  --control: #ac8590;
-  --selected-ink: var(--rose-bud);
+  --background: #0b1521;
+  --foreground: var(--snow);
+  --card: #142436;
+  --secondary: #1d3d59;
+  --secondary-foreground: var(--sky);
+  --muted: #192f45;
+  --muted-foreground: #b0c6d9;
+  --destructive: color-mix(in srgb, var(--pink) 48%, white);
+  --border: #304962;
+  --input: #66829b;
+  --control: #88a6bf;
+  --selected-ink: var(--sky);
   --selected-fill: var(--secondary);
-  --ring: var(--rose-bud);
+  --ring: var(--sky);
   color-scheme: dark;
 }
 
@@ -124,10 +124,10 @@
   * { @apply border-border outline-ring/50; }
   html { @apply font-sans; }
   body { @apply bg-background text-sm text-foreground; }
-  ::selection { color: var(--primary-foreground); background: var(--dairy-cream); }
+  ::selection { color: var(--primary-foreground); background: var(--sun); }
 }
 
-/* The navigation rail stays plum in both themes. */
+/* The navigation rail stays navy in both themes. */
 [data-slot="sidebar-content"] {
   --scroll-thumb: color-mix(in srgb, var(--sidebar-primary) 62%, var(--sidebar));
   --scroll-hover: var(--sidebar-primary);
@@ -194,7 +194,7 @@
   height: 1.625rem;
   border: 1px solid var(--sidebar-border);
   border-radius: var(--radius-md);
-  color: var(--sidebar-primary);
+  color: var(--pink);
 }
 .brand-mark svg { width: 1rem; height: 1rem; }
 
@@ -291,7 +291,7 @@
   height: 1.5rem;
   place-items: center;
   border-radius: 50%;
-  background: var(--marzipan);
+  background: var(--sun);
   color: var(--primary-foreground);
   font-weight: 700;
 }

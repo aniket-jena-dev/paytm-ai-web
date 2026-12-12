@@ -24,4 +24,4 @@ Next.js is the application and control plane. PostgreSQL, Drizzle, and Better Au
 
 ## Brand Commitments
 
-The product is named PAI (Paytm AI). Use the selected warm pastel palette and an original interface. Support keyboard access, mobile web, and light and dark modes.
+The product is named PAI (Paytm AI). Use the blue, sky, snow, yellow and pink palette in DESIGN.md and an original interface. Support keyboard access, mobile web, and light and dark modes.

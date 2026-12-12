@@ -1,6 +1,6 @@
 # PAI (Paytm AI) design
 
-The dashboard serves operators who need to read state and act quickly. Dairy cream (#f9e2b4) tints the canvas, zinnwaldite (#eebeb4) tints secondary surfaces, and marzipan (#f7d19c) identifies pipeline steps. Rose bud (#f9b79f) marks primary actions, while wewak (#f1a8a2) marks selection and hover. A deep plum navigation rail and dark ink keep these pastel accents readable. Dark mode preserves the warm palette with distinct canvas and panel tones.
+The dashboard serves operators who need to read state and act quickly. Blue (#5aa9e6) marks primary actions. Sky blue (#7fc8f8) highlights active navigation and tints secondary surfaces. Snow (#f9f9f9) forms the light canvas, yellow (#ffe45e) identifies pipeline steps and selected text, and pink (#ff6392) marks the PAI pulse. Use navy ink on bright fills and deeper shades for links and focus rings on light surfaces. Dark mode uses navy panels and sky blue links.
 
 Use Segoe UI with a system sans fallback, sentence case, and tabular numerals for metrics. Use Phosphor duotone icons for navigation and objects, bold weight for small actions, and visible focus indicators. Keep borders fine, controls consistent, and accent colors reserved for actions and meaning.
 
