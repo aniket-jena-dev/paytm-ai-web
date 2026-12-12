@@ -64,7 +64,7 @@ export async function getLead(id: string) {
   const access = await getWorkspaceAccess();
   if (!access?.active || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
   const [lead] = await db.select({
-    ...leadSummary, email: leads.email, phone: leads.phone, preferredLanguage: leads.preferredLanguage,
+    ...leadSummary, assignedUserId: leads.assignedUserId, substage: leads.substage, updatedAt: leads.updatedAt, email: leads.email, phone: leads.phone, preferredLanguage: leads.preferredLanguage,
     score: leads.score, metadata: leads.metadata, campaignId: campaigns.id, campaignName: campaigns.name, voice: voiceEligibility(access.active.id),
   }).from(leads).leftJoin(campaigns, and(eq(campaigns.organizationId, access.active.id), eq(campaigns.id, leads.campaignId)))
     .where(and(eq(leads.organizationId, access.active.id), eq(leads.id, id), isNull(leads.deletedAt)));

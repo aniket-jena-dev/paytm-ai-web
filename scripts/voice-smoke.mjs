@@ -165,6 +165,17 @@ try {
     assert.deepEqual(saved.transcript, options.capture || options.transcriptOnly ? transcript : null);
     assert.equal(saved.recording_object_key, options.capture ? recordingObjectKey : null);
     assert.equal((await other("/api/voice/recordings/" + callId, undefined, "GET")).status, 404);
+    const share = "/api/voice/recordings/" + callId + "/share";
+    assert.equal((await other(share, {})).status, 404);
+    if (options.capture) {
+      const { token } = await json(await owner(share, {}));
+      const shared = () => fetch(new URL("/api/voice/shared", base), { headers: { authorization: "Bearer " + token } });
+      assert.equal(token.length, 43);
+      await db.query("update calls set share_expires_at=now()-interval '1 second' where id=$1", [callId]);
+      assert.equal((await shared()).status, 404);
+      await json(await owner(share, {}, "DELETE"));
+      assert.equal((await db.query("select share_digest from calls where id=$1", [callId])).rows[0].share_digest, null);
+    } else assert.equal((await owner(share, {})).status, 404);
     assert.equal((await owner(testPath, { callId, reason: "ended" }, "DELETE")).status, 204);
   }
   const overview = await (await owner("/overview", undefined, "GET")).text();

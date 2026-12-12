@@ -8,7 +8,17 @@ Production uses `PAI_CLOUD_SQL`, a server-only JSON object with `instance`, `dat
 
 ## Fresh start
 
-Eight migrations were checked against the Drizzle journal. No Supabase data was copied. Register again, create a workspace, reinvite members and recreate agents. Old sessions, links, transcripts, suppression lists and recordings do not carry over. Keep real dispatch disabled pending review of historical opt-outs and live checks.
+Nine migrations were checked against the Drizzle journal. No Supabase data was copied. Register again, create a workspace, reinvite members and recreate agents. Old sessions, links, transcripts, suppression lists and recordings do not carry over. Keep real dispatch disabled pending review of historical opt-outs and live checks.
+
+## Local access to Mumbai
+
+The local dashboard uses a separate limited login in ignored `.env.local`. This is live data. Do not seed, run smoke scripts, or apply test migrations using this environment. Keep the loopback proxy running. After restarting Windows, use this PowerShell command in a separate terminal.
+
+```powershell
+& "$env:LOCALAPPDATA\PAI\cloud-sql-proxy.exe" --address 127.0.0.1 --port 5433 --enable-builtin-metrics=false portfolio-projects-500804:asia-south1:pai-mumbai
+```
+
+Local authentication and voice callbacks use localhost. Local and hosted browser sessions are separate. The local voice service reads `server/.env.local` before the original `.env`. For access to private Cloud Storage, use Application Default Credentials with permissions to read and create recording objects.
 
 ## Future migrations
 

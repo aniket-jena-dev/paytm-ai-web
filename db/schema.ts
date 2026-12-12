@@ -277,6 +277,7 @@ export const leads = pgTable(
     score: integer("score"),
     campaignId: uuid("campaign_id").references(() => campaigns.id),
     assignedUserId: uuid("assigned_user_id").references(() => user.id),
+    substage: text("substage"),
     metadata: jsonb("metadata"),
     createdAt: created(),
     updatedAt: updated(),
@@ -295,6 +296,20 @@ export const leads = pgTable(
     }),
   ],
 ).enableRLS();
+export const leadActivities = pgTable("lead_activities", {
+  id: id(),
+  organizationId: uuid("organization_id").notNull(),
+  leadId: uuid("lead_id").notNull(),
+  actorId: uuid("actor_id").references(() => user.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(),
+  detail: text("detail").notNull(),
+  createdAt: created(),
+}, t => [
+  foreignKey({ name: "lead_activity_tenant_fk", columns: [t.organizationId, t.leadId],
+    foreignColumns: [leads.organizationId, leads.id] }),
+  index("lead_activity_time_idx").on(t.organizationId, t.leadId, t.createdAt),
+]).enableRLS();
+
 export const campaignPreviewLeads = pgTable(
   "campaign_preview_leads",
   {
@@ -410,6 +425,8 @@ export const calls = pgTable(
     externalCallId: text("external_call_id"),
     duration: integer("duration"),
     recordingObjectKey: text("recording_object_key"),
+    shareDigest: text("share_digest"),
+    shareExpiresAt: timestamp("share_expires_at", { withTimezone: true }),
     transcript: jsonb("transcript"),
     summary: text("summary"),
     sentiment: text("sentiment"),
@@ -440,6 +457,8 @@ export const calls = pgTable(
       foreignColumns: [campaigns.organizationId, campaigns.id],
     }),
     index("calls_org_ended_idx").on(t.organizationId, t.endedAt),
+    index("calls_lead_time_idx").on(t.organizationId, t.leadId, t.startedAt),
+    uniqueIndex("calls_share_digest_idx").on(t.shareDigest).where(sql`${t.shareDigest} is not null`),
   ],
 ).enableRLS();
 export const workflowRuns = pgTable("workflow_runs", {

@@ -40,6 +40,7 @@ export async function readCallArtifacts(organizationId: string, id: string) {
   const [call] = await db.select({
     id: calls.id, duration: calls.duration, status: callStatus, outcome: calls.outcome,
     name: snapshotName, startedAt: calls.startedAt,
+    sharing: sql<boolean>`coalesce(${calls.shareExpiresAt} > now(), false)`,
     justEnded: sql<boolean>`${calls.endedAt} > now() - interval '1 minute'`,
     model: sql<string | null>`${calls.testConfiguration}->'llm'->>'model'`,
     provider: sql<string | null>`${calls.testConfiguration}->'tts'->>'provider'`,

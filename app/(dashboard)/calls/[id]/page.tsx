@@ -7,6 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { readCallArtifacts } from "@/features/voice/call-records";
 import { browserRecordingKey, callTranscript } from "@/features/voice/contract";
 import { RecordingPlayer } from "@/features/voice/recording-player";
+import { RecordingActions } from "@/features/voice/recording-actions";
+import { Transcript } from "@/features/voice/transcript";
+import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { RefreshCall } from "@/features/voice/refresh-call";
 import { durationLabel, workspaceTime } from "@/lib/directory";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
@@ -23,6 +26,10 @@ async function CallContent({ params }: Props) {
 
   const transcript = callTranscript.safeParse(call.transcript).data;
   const recorded = call.recordingObjectKey === browserRecordingKey(call.id);
+  const src = "/api/voice/recordings/" + call.id;
+  const agent = call.name ?? "Agent";
+  const actions = <RecordingActions id={id} turns={transcript} recorded={recorded} agent={agent}
+    sharing={call.sharing} canShare={hasWorkspacePermission(access.role, "voice:manage")} />;
   const awaiting = ["connecting", "connected", "ending"].includes(call.status) ||
     (call.justEnded &&
       ((call.captureRequested && !recorded) || ((call.captureRequested || call.transcriptRequested) && !transcript)));
@@ -41,7 +48,7 @@ async function CallContent({ params }: Props) {
       <Card>
         <CardHeader><CardTitle><h2>Recording</h2></CardTitle></CardHeader>
         <CardContent>
-          {recorded ? <RecordingPlayer src={`/api/voice/recordings/${call.id}`} />
+          {recorded ? <RecordingPlayer src={src} label={agent} seconds={call.duration ?? 0} actions={actions} />
             : <p className="text-muted-foreground">{unavailable}</p>}
         </CardContent>
       </Card>
@@ -49,14 +56,7 @@ async function CallContent({ params }: Props) {
         <CardHeader><CardTitle><h2>Transcript</h2></CardTitle></CardHeader>
         <CardContent>
           {transcript ? (
-            <ol className="divide-y">
-              {transcript.map((turn, index) => (
-                <li key={index} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[9rem_1fr]">
-                  <p className="font-medium text-secondary-foreground [overflow-wrap:anywhere]">{turn.speaker === "agent" ? call.name ?? "Agent" : "Caller"}{turn.interrupted && " (interrupted)"}</p>
-                  <p className="leading-relaxed [overflow-wrap:anywhere]">{turn.text}</p>
-                </li>
-              ))}
-            </ol>
+            <>{!recorded && actions}<Transcript agent={agent} src={recorded ? src : undefined} turns={transcript} seconds={call.duration ?? 0} /></>
           ) : <p className="text-muted-foreground">No transcript is available for this call.</p>}
         </CardContent>
       </Card>

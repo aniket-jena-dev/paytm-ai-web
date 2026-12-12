@@ -6,6 +6,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { DashboardBreadcrumbs, workspacePageContentId } from "@/components/dashboard-breadcrumbs";
 import { WorkspaceMenu, type Workspace } from "@/components/workspace-menu";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { PlaybackProvider } from "@/features/voice/recording-player";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export function DashboardShell({ children, name, workspaces, activeId, role, sidebarOpen }: {
@@ -57,7 +58,7 @@ export function DashboardShell({ children, name, workspaces, activeId, role, sid
             <DashboardBreadcrumbs path={path} />
             <WorkspaceMenu name={name} workspaces={workspaces} activeId={activeId} />
           </header>
-          <div className="page-content" id={workspacePageContentId}>{children}</div>
+          <div className="page-content" id={workspacePageContentId}><PlaybackProvider key={activeId + ":" + role}>{children}</PlaybackProvider></div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

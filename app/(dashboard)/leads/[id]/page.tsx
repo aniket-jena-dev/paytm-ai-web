@@ -13,12 +13,24 @@ import { voiceLabels } from "@/features/leads/filters";
 import { z } from "zod";
 import Loading from "../../loading";
 
-type Props = { params: Promise<{ id: string }> };
+import { hasWorkspacePermission } from "@/lib/workspace-permissions";
+import { workspaceTime } from "@/lib/directory";
+import { leadHistory, workspaceOwners } from "@/features/leads/activity";
+import { Timeline } from "@/features/leads/timeline";
+import { LeadEditor } from "@/features/leads/lead-editor";
 
-async function LeadDetails({ params }: Props) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ activity?: string }> };
+
+async function LeadDetails({ params, searchParams }: Props) {
   const { id } = await params;
-  const [lead, operator] = await Promise.all([getLead(id), getAuthorizedWorkspace("campaigns:manage")]);
-  if (!lead) notFound();
+  const [lead, access, { activity }] = await Promise.all([getLead(id), getAuthorizedWorkspace("workspace:view"), searchParams]);
+  if (!lead || !access) notFound();
+  const operator = hasWorkspacePermission(access.role, "campaigns:manage");
+  const artifacts = hasWorkspacePermission(access.role, "calls:artifacts");
+  const [members, history] = await Promise.all([
+    workspaceOwners(access.organizationId), leadHistory(access.organizationId, lead, artifacts),
+  ]);
+  const owner = members.find(m => m.id === lead.assignedUserId);
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ");
   const received = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(lead.createdAt);
   const metadata = z.object({
@@ -28,24 +40,33 @@ async function LeadDetails({ params }: Props) {
   const fields = [
     ["Outbound dry run", voiceLabels[lead.voice]], ["Lead score", lead.score?.toString() ?? "Unscored"],
     ["Product interest", leadLabel(lead.product)], ["Acquisition source", leadLabel(lead.source)],
-    ["Received", received], ["Email", lead.email ?? "—"], ["Phone", lead.phone ?? "—"],
+    ["Received", received],
     ["Preferred language", lead.preferredLanguage ?? "—"],
+    ...(!operator ? [["Owner", owner?.name ?? "Unassigned"], ["Substage", lead.substage ?? "—"], ["Email", lead.email ?? "—"]] : []),
   ];
 
   return (
     <>
-      <header className="page-heading">
+
         <Button asChild variant="outline" size="sm" className="mb-3">
           <Link href="/leads"><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to leads</Link>
         </Button>
-        <h1 tabIndex={-1} data-page-path={"/leads/" + lead.id}>{name}</h1>
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(17rem,30%)_minmax(0,1fr)]">
+      <aside className="grid min-w-0 gap-4">
+      <Card size="sm">
+        <CardHeader><CardTitle><h2>Lead information</h2></CardTitle></CardHeader>
+        <CardContent className="grid min-w-0 gap-4">
+        <header className="grid gap-1 [overflow-wrap:anywhere]">
+        <h1 className="text-xl font-semibold tracking-tight" tabIndex={-1} data-page-path={"/leads/" + lead.id}>{name}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <LeadStage status={lead.status} />{lead.simulated && <Badge variant="outline">Sample lead</Badge>}
         </div>
-      </header>
-      <Card>
-        <CardHeader><CardTitle><h2>Contact and acquisition</h2></CardTitle></CardHeader>
-        <CardContent>
+        <p className="font-medium tabular-nums">{lead.phone ?? "No phone number"}</p>
+        {history[0]?.date && <p className="text-xs text-muted-foreground">Last activity · {workspaceTime.format(history[0].date)} IST</p>}
+        </header>
+        {operator && <LeadEditor key={lead.updatedAt.toISOString()} id={lead.id} status={lead.status} version={lead.updatedAt.toISOString()}
+          substage={lead.substage} owner={owner?.id ?? ""} members={members} email={lead.email} />}
+        <h2 className="border-t pt-4 font-medium">Contact and acquisition</h2>
           <dl className="lead-details">
             {lead.campaignId && <div><dt>Attributed campaign</dt><dd><Link className="lead-link" href={"/campaigns/" + lead.campaignId}>{lead.campaignName}</Link></dd></div>}
             {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -54,16 +75,20 @@ async function LeadDetails({ params }: Props) {
             <DoNotCallForm key={lead.id} leadId={lead.id} expectedPhone={lead.phone} />}
         </CardContent>
       </Card>
-      {metadata?.contactImport && <Card className="mt-4"><CardHeader><CardTitle><h2>Import details</h2></CardTitle></CardHeader>
+      {metadata?.contactImport && <Card size="sm"><CardHeader><CardTitle><h2>Import details</h2></CardTitle></CardHeader>
         <CardContent className="grid gap-3"><p className="break-words">{metadata.contactImport.filename} · {metadata.contactImport.sheet} · Row {metadata.contactImport.row}</p>
           <dl className="lead-details">{Object.entries(metadata.customFields ?? {}).map(([label, value]) =>
             <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></CardContent></Card>}
-      {lead.runs.length > 0 && <Card className="mt-4"><CardHeader><CardTitle><h2>Campaign dry runs</h2></CardTitle></CardHeader>
+      {lead.runs.length > 0 && <Card size="sm"><CardHeader><CardTitle><h2>Campaign dry runs</h2></CardTitle></CardHeader>
         <CardContent><dl className="lead-details">{lead.runs.map((run) => <div key={run.id}>
           <dt><Link className="lead-link" href={"/campaigns/" + run.id}>{run.name}</Link></dt>
           <dd>{run.result ? voiceLabels[run.result as keyof typeof voiceLabels] ?? leadLabel(run.result) : "Awaiting check"}</dd>
           {run.simulation && <dd>{run.simulation}</dd>}
         </div>)}</dl></CardContent></Card>}
+      </aside>
+      <Timeline id={lead.id} history={history} filter={activity} operator={operator} artifacts={artifacts}
+        canShare={hasWorkspacePermission(access.role, "voice:manage")} />
+      </div>
     </>
   );
 }
