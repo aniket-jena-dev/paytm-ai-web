@@ -75,6 +75,8 @@
   --border: #e8d5ce;
   --input: #b19692;
   --control: #896965;
+  --scroll-thumb: color-mix(in srgb, var(--control) 82%, var(--primary));
+  --scroll-hover: var(--ring);
   --selected-ink: #74363b;
   --selected-fill: var(--secondary);
   --ring: #853f43;
@@ -123,6 +125,43 @@
   html { @apply font-sans; }
   body { @apply bg-background text-sm text-foreground; }
   ::selection { color: var(--primary-foreground); background: var(--dairy-cream); }
+}
+
+/* The navigation rail stays plum in both themes. */
+[data-slot="sidebar-content"] {
+  --scroll-thumb: color-mix(in srgb, var(--sidebar-primary) 62%, var(--sidebar));
+  --scroll-hover: var(--sidebar-primary);
+}
+
+/* Radix injects a rule hiding the select viewport's native scrollbar. */
+[data-slot="select-content"] [data-radix-select-viewport] {
+  scrollbar-width: auto;
+}
+[data-slot="select-content"] [data-radix-select-viewport]::-webkit-scrollbar {
+  display: revert;
+}
+
+@media (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    /* Keep the whole gutter draggable around a six-pixel pill. */
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background: var(--scroll-thumb) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-hover); }
+    ::-webkit-scrollbar-thumb:active { border-width: 2px; }
+  }
+
+  /* Non-auto standard properties override the rounded thumb in Chromium. */
+  @supports not selector(::-webkit-scrollbar) {
+    *, [data-slot="select-content"] [data-radix-select-viewport] {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+  }
 }
 
 .dashboard [data-slot="sidebar-inset"] { background: var(--background); }
