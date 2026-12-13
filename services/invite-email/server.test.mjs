@@ -61,3 +61,16 @@ test("ignores revoked work and refuses an outside sign-in URL", async (t) => {
   assert.equal((await dispatch()).status, 503);
   assert.equal(calls, 2);
 });
+
+test("reports a permanent sender rejection without returning provider content", async t => {
+  let receipt;
+  const dispatch = await worker(t, async (url, options) => {
+    if (String(url).startsWith("https://api.resend.com/")) return new Response("private", { status: 403 });
+    const data = JSON.parse(options.body);
+    if (data.action === "prepare") return Response.json(job);
+    receipt = data;
+    return new Response(null, { status: 204 });
+  });
+  assert.equal((await dispatch()).status, 204);
+  assert.deepEqual(receipt, { action: "finish", deliveryId, messageId: null, failureCode: "sender" });
+});

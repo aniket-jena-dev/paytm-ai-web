@@ -66,7 +66,9 @@ export function createInviteEmailServer(config, requestFetch = fetch) {
       console.warn("Invitation rejected by email provider", email.status);
       await email.body?.cancel();
     }
-    const finished = await prepare("finish", deliveryId, { messageId });
+    const failureCode = email.status === 403 && /@resend\.dev>?$/i.test(config.from) ? "test_sender"
+      : [401, 403].includes(email.status) ? "sender" : "rejected";
+    const finished = await prepare("finish", deliveryId, messageId ? { messageId } : { messageId, failureCode });
     return finished.ok ? 204 : 503;
   }
 

@@ -101,7 +101,7 @@ export const member = pgTable(
     role: role("role").default("member").notNull(),
     createdAt: created(),
   },
-  (t) => [uniqueIndex("member_org_user_idx").on(t.organizationId, t.userId)],
+  (t) => [index("member_user_idx").on(t.userId), uniqueIndex("member_org_user_idx").on(t.organizationId, t.userId)],
 ).enableRLS();
 export const invitation = pgTable("invitation", {
   id: id(),
@@ -126,6 +126,7 @@ export const invitationEmail = pgTable("invitation_email", {
   queuedAt: timestamp("queued_at", { withTimezone: true }),
   providerMessageId: text("provider_message_id"),
   failedAt: timestamp("failed_at", { withTimezone: true }),
+  failureCode: text("failure_code"),
   createdAt: created(),
 }).enableRLS();
 
@@ -285,6 +286,9 @@ export const leads = pgTable(
   },
   (t) => [
     index("leads_org_status_idx").on(t.organizationId, t.status),
+    index("leads_org_digits_idx").on(t.organizationId, sql`regexp_replace(${t.phone}, '[^0-9]', '', 'g')`),
+    index("leads_org_email_idx").on(t.organizationId, sql`lower(btrim(${t.email}))`),
+    index("leads_active_recent_idx").on(t.organizationId, t.createdAt.desc(), t.id.desc()).where(sql`${t.deletedAt} is null`),
     index("leads_org_phone_idx").on(t.organizationId, t.phone),
     index("leads_org_created_idx").on(t.organizationId, t.createdAt),
     index("leads_campaign_idx").on(t.campaignId),
@@ -325,6 +329,7 @@ export const campaignPreviewLeads = pgTable(
       t.campaignId,
       t.leadId,
     ),
+    index("preview_lead_idx").on(t.organizationId, t.leadId),
     index("preview_progress_idx").on(t.organizationId, t.campaignId, t.result),
     foreignKey({
       name: "preview_campaign_tenant_fk",
@@ -456,6 +461,7 @@ export const calls = pgTable(
       columns: [t.organizationId, t.campaignId],
       foreignColumns: [campaigns.organizationId, campaigns.id],
     }),
+    index("calls_recent_idx").on(t.organizationId, sql`coalesce(${t.startedAt}, ${t.endedAt}, ((${t.testExpiresAt} at time zone 'UTC') - interval '15 minutes') at time zone 'UTC') desc nulls last`, t.id.desc()),
     index("calls_org_ended_idx").on(t.organizationId, t.endedAt),
     index("calls_lead_time_idx").on(t.organizationId, t.leadId, t.startedAt),
     uniqueIndex("calls_share_digest_idx").on(t.shareDigest).where(sql`${t.shareDigest} is not null`),
@@ -533,6 +539,7 @@ export const conversions = pgTable(
       columns: [t.organizationId, t.campaignId],
       foreignColumns: [campaigns.organizationId, campaigns.id],
     }),
+    index("conversions_lead_time_idx").on(t.organizationId, t.leadId, t.createdAt),
     index("conversions_org_created_idx").on(t.organizationId, t.createdAt),
     uniqueIndex("conversions_org_event_idx").on(
       t.organizationId,

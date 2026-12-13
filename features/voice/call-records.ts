@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, calls } from "@/db/schema";
 import { pageSize } from "@/lib/directory";
@@ -33,8 +33,8 @@ export async function listCalls(organizationId: string, page: number,
       filters.kind ? eq(kind, filters.kind) : undefined,
       filters.status ? eq(callStatus, filters.status) : undefined,
       filters.q ? sql`strpos(lower(concat_ws(' ', ${name}, ${calls.outcome})), lower(${filters.q})) > 0` : undefined,
-    )).orderBy(sql`coalesce(${calls.startedAt}, ${calls.endedAt}, ${calls.testExpiresAt} - interval '15 minutes') desc nulls last`,
-      desc(calls.id)).limit(pageSize + 1).offset((page - 1) * pageSize);
+    )).orderBy(sql`coalesce(${calls.startedAt}, ${calls.endedAt}, ((${calls.testExpiresAt} at time zone 'UTC') - interval '15 minutes') at time zone 'UTC') desc nulls last`,
+      sql`${calls.id} desc nulls last`).limit(pageSize + 1).offset((page - 1) * pageSize);
 }
 
 export async function readCallArtifacts(organizationId: string, id: string) {

@@ -5,7 +5,7 @@ import { readJson } from "@/features/voice/server";
 
 const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("prepare"), deliveryId: z.uuid() }),
-  z.strictObject({ action: z.literal("finish"), deliveryId: z.uuid(), messageId: z.uuid().nullable() }),
+  z.strictObject({ action: z.literal("finish"), deliveryId: z.uuid(), messageId: z.uuid().nullable(), failureCode: z.enum(["test_sender", "sender", "rejected"]).optional() }),
 ]);
 const noStore = { "cache-control": "no-store" };
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       const job = await readInvitationEmail(input.data.deliveryId);
       return job ? Response.json(job, { headers: noStore }) : new Response(null, { status: 204, headers: noStore });
     }
-    await finishInvitationEmail(input.data.deliveryId, input.data.messageId);
+    await finishInvitationEmail(input.data.deliveryId, input.data.messageId, input.data.failureCode);
     return new Response(null, { status: 204, headers: noStore });
   } catch {
     return new Response(null, { status: 503, headers: noStore });

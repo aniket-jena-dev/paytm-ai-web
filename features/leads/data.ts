@@ -36,10 +36,10 @@ export async function getLeadPage(requestedPage: number, filters: AudienceFilter
   const scope = leadScope(organizationId, {});
   const where = leadScope(organizationId, filters);
   const eligible = voiceEligibility(organizationId);
-  const order = sort === "oldest" ? asc(leads.createdAt) : sort === "score" ? sql`${leads.score} desc nulls last` : desc(leads.createdAt);
+  const order = sort === "oldest" ? asc(leads.createdAt) : sort === "score" ? sql`${leads.score} desc nulls last` : sql`${leads.createdAt} desc nulls last`;
   const loadPage = (page: number) => db.select({ ...leadSummary, phone: leads.phone, email: leads.email,
     score: leads.score, voice: eligible,
-  }).from(leads).where(where).orderBy(order, desc(leads.id)).limit(pageSize).offset((page - 1) * pageSize);
+  }).from(leads).where(where).orderBy(order, sql`${leads.id} desc nulls last`).limit(pageSize).offset((page - 1) * pageSize);
   const values = (column: typeof leads.status | typeof leads.productInterest | typeof leads.acquisitionSource) =>
     sql<string[]>`coalesce(array_agg(distinct ${column} order by ${column}) filter (where ${column} <> ''), '{}')`;
   const target = Math.min(requestedPage, 1000000);

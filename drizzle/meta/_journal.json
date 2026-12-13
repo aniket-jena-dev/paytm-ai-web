@@ -64,6 +64,13 @@
       "when": 1797067551071,
       "tag": "0008_lead_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797136832129,
+      "tag": "0009_audit_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }

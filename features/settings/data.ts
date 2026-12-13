@@ -4,7 +4,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { pageSize } from "@/lib/directory";
-import { calls, invitation, invitationEmail, member, organization, session, user } from "@/db/schema";
+import { calls, leads, leadActivities, invitation, invitationEmail, member, organization, session, user } from "@/db/schema";
 import { readPolicy, updatePolicy } from "@/lib/workspace-policy";
 import { getServerEnvironment } from "@/lib/env";
 import { canManageWorkspaceMember, hasWorkspacePermission, manageableRoles } from "@/lib/workspace-permissions";
@@ -44,7 +44,7 @@ export async function readWorkspaceTeam(organizationId: string, q: string, role:
         q ? sql`strpos(lower(concat_ws(' ', ${user.name}, ${user.email})), lower(${q})) > 0` : undefined))
       .orderBy(asc(user.name), asc(member.id)).limit(pageSize + 1).offset((page - 1) * pageSize),
     db.select({ id: invitation.id, email: invitation.email, role: invitation.role, expiresAt: invitation.expiresAt,
-      queuedAt: invitationEmail.queuedAt, requestedAt: invitationEmail.createdAt, failedAt: invitationEmail.failedAt,
+      queuedAt: invitationEmail.queuedAt, requestedAt: invitationEmail.createdAt, failedAt: invitationEmail.failedAt, failureCode: invitationEmail.failureCode,
       sent: sql<boolean>`${invitationEmail.providerMessageId} is not null`,
     })
       .from(invitation).leftJoin(invitationEmail, eq(invitation.id, invitationEmail.invitationId))
@@ -81,8 +81,8 @@ export async function readInvitationEmail(id: string) {
   return { ...delivery, inviteUrl: url.href };
 }
 
-export async function finishInvitationEmail(id: string, providerMessageId: string | null) {
-  await db.update(invitationEmail).set(providerMessageId ? { providerMessageId } : { failedAt: new Date() })
+export async function finishInvitationEmail(id: string, providerMessageId: string | null, failureCode?: string) {
+  await db.update(invitationEmail).set(providerMessageId ? { providerMessageId } : { failedAt: new Date(), failureCode: failureCode ?? 'rejected' })
     .where(and(eq(invitationEmail.id, id), isNull(invitationEmail.providerMessageId), isNull(invitationEmail.failedAt)));
 }
 
@@ -139,7 +139,7 @@ export async function mutateWorkspace(userId: string, command: SettingsCommand):
         id: deliveryId, invitationId: command.invitationId, workspaceName: workspace.name,
       }).onConflictDoUpdate({
         target: invitationEmail.invitationId,
-        set: { id: deliveryId, workspaceName: workspace.name, createdAt: new Date(), queuedAt: null, failedAt: null },
+        set: { id: deliveryId, workspaceName: workspace.name, createdAt: new Date(), queuedAt: null, failedAt: null, failureCode: null },
       });
       return { deliveryId };
     }
@@ -189,6 +189,13 @@ export async function mutateWorkspace(userId: string, command: SettingsCommand):
       await tx.update(member).set({ role: command.role }).where(match);
       return { message: "Workspace role updated." };
     }
+    // Clear archived leads too. A rejoin must never restore previous assignments.
+    await tx.execute(sql`with cleared as (
+      update ${leads} set assigned_user_id = null, updated_at = now()
+      where organization_id = ${workspaceId} and assigned_user_id = ${target.userId}
+      returning organization_id, id
+    ) insert into ${leadActivities} (organization_id, lead_id, actor_id, kind, detail)
+      select organization_id, id, ${userId}::uuid, 'owner', 'Unassigned (member removed)' from cleared`);
     await tx.delete(member).where(match);
     await tx.update(session).set({ activeOrganizationId: null })
       .where(and(eq(session.userId, target.userId), eq(session.activeOrganizationId, workspaceId)));

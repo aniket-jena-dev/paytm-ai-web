@@ -37,7 +37,7 @@ async function MembersContent({ searchParams }: DirectoryProps) {
         pagination={<DirectoryPages path="/members" values={{ q, role }} page={page} more={members.length > pageSize} label="Member pages" />}
         invitations={invitations.filter((invite) => invite.role && roles.includes(invite.role))
           .map((invite) => ({ id: invite.id, role: invite.role, email: invite.email,
-            expiry: expiryFormatter.format(invite.expiresAt) + " IST", url: buildInvitationLink(invite.id), emailStatus: invite.emailStatus }))} />
+            expiry: expiryFormatter.format(invite.expiresAt) + " IST", url: buildInvitationLink(invite.id), emailStatus: invite.emailStatus, failureCode: invite.failureCode }))} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CopyIcon as Copy } from "@phosphor-icons/react/dist/ssr/Copy";
 import { EnvelopeIcon as Mail } from "@phosphor-icons/react/dist/ssr/Envelope";
@@ -22,10 +22,12 @@ import { inviteRoles, type SettingsCommand } from "./validation";
 export function useSettingsMutation() {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [errorTarget, target] = useState<string>();
   const [pending, startTransition] = useTransition();
 
   function submit(command: SettingsCommand, onSaved?: () => void) {
     setError("");
+    target("invitationId" in command ? command.invitationId : command.operation === "invite" ? "invite" : undefined);
     startTransition(async () => {
       try {
         const result = await editWorkspace(command);
@@ -39,7 +41,7 @@ export function useSettingsMutation() {
     });
   }
 
-  return { error, pending, submit };
+  return { error, errorTarget, pending, submit };
 }
 
 export function RenameWorkspace({ organizationId, name }: { organizationId: string; name: string }) {
@@ -70,7 +72,7 @@ export function RenameWorkspace({ organizationId, name }: { organizationId: stri
 
 type TeamMember = { id: string; userId: string; name: string; email: string; role: WorkspaceRole };
 type PendingInvite = { id: string; email: string; role: WorkspaceRole | null; expiry: string; url?: string;
-  emailStatus: "sent" | "retry" | "queued" | "ready" };
+  failureCode: string | null; emailStatus: "sent" | "retry" | "queued" | "ready" };
 
 function RoleSelect({ id, name, initial, roles, pending }: {
   id?: string; name: string; initial: WorkspaceRole; roles: readonly WorkspaceRole[]; pending: boolean;
@@ -97,7 +99,16 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
 }) {
   const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
   const inviteInput = useRef<HTMLInputElement>(null);
-  const { error, pending, submit } = useSettingsMutation();
+  const { error, errorTarget, pending, submit } = useSettingsMutation();
+  const router = useRouter();
+  const queued = invitations.filter(i => i.emailStatus === "queued").map(i => i.id).join(",");
+  useEffect(() => {
+    if (!queued) return;
+    const timers = [2000, 6000, 15000, 30000, 60000].map(ms => window.setTimeout(() => {
+      if (!document.hidden) router.refresh();
+    }, ms));
+    return () => timers.forEach(timer => clearTimeout(timer));
+  }, [queued, router]);
   const roles = manageableRoles(role);
 
   function invite(event: FormEvent<HTMLFormElement>) {
@@ -135,7 +146,7 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
         <CardContent className="grid min-w-0 gap-4">
           {search}
           {!members.length && <p>No matching members. Clear the filters or return to the previous page.</p>}
-          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          {error && !errorTarget && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <ul className="divide-y">
             {members.map((person) => {
               const canEdit = canManageWorkspaceMember({ userId, role }, person);
@@ -192,6 +203,7 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
               <li><strong>Viewer</strong> can read workspace data and call results without access to recordings or transcripts.</li>
             </ul>
           </Disclosure>
+          {error && errorTarget === "invite" && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           <form onSubmit={invite}>
             <FieldGroup className="grid items-end gap-3 sm:grid-cols-[1fr_minmax(8rem,auto)_auto]">
               <Field>
@@ -212,15 +224,21 @@ export function TeamSettings({ organizationId, userId, role, members, invitation
             <p className="text-sm text-muted-foreground">No pending invitations.</p>
           ) : (
             <ul className="divide-y">
-              {invitations.map(({ id, email, role: invitedRole, expiry, url, emailStatus }) => (
+              {invitations.map(({ id, email, role: invitedRole, expiry, url, emailStatus, failureCode }) => (
                 <li className="grid gap-2 py-3 first:pt-0 last:pb-0" key={id}>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="break-all font-medium">{email}</p>
                     {invitedRole && <Badge variant="secondary">{roleLabels[invitedRole]}</Badge>}
                     <p className="text-sm text-muted-foreground">Expires {expiry}</p>
-                    {emailStatus === "queued" && <Badge variant="outline">Email queued</Badge>}
-                    {emailStatus === "sent" && <Badge variant="secondary">Sent to email provider</Badge>}
+                    {emailStatus === "queued" && <Button type="button" size="sm" variant="outline" onClick={() => router.refresh()}>Queued · Check status</Button>}
+                    {emailStatus === "sent" && <Badge variant="secondary">Provider accepted · Delivery unconfirmed</Badge>}
                   </div>
+                  {error && errorTarget === id && <Alert role="alert" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+                  {emailStatus === "retry" && <p role="status" className="text-sm text-destructive">
+                    {failureCode === "test_sender" ? "Resend rejected this invitation. The test sender can only email the account owner. Configure a verified sender or share the link privately."
+                      : failureCode === "sender" ? "The provider rejected the sender. Check the verified domain and sending key."
+                      : "Email acceptance unconfirmed. Check the recipient and verified sender before retrying, or share the link privately."}
+                  </p>}
                   {url && (
                     <div className="flex flex-wrap gap-2">
                       <Input className="min-w-40 flex-1" name="invitation-link" readOnly value={url}
