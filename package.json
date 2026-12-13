@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "@google-cloud/cloud-sql-connector": "^1.13.1",
     "@google-cloud/storage": "^9.0.0",
     "@phosphor-icons/react": "^2.1.10",
