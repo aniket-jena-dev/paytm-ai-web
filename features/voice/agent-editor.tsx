@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon as Copy } from "@phosphor-icons/react/dist/ssr/Copy";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,12 +33,14 @@ const presetLabels = new Map([
   ["default", "Default voice"],
 ]);
 
-export function AgentEditor({ id, initial, serviceState, presets }: {
-  id?: string;
+export function AgentEditor({ id, version, initial, serviceState, presets }: {
+  id?: string; version?: string;
   initial?: Partial<AgentConfig>;
   serviceState: "unconfigured" | "unavailable" | "reachable";
   presets?: VoicePresets;
 }) {
+  const requestId = useRef<string | null>(null);
+  const [draftVersion, setVersion] = useState(version);
   const router = useRouter();
   const serviceReady = serviceState === "reachable";
   const [dirty, setDirty] = useState(false);
@@ -110,7 +112,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
       setPromptFile(file.name);
       setDirty(true);
     } catch (failure) {
-      setPromptError(failure instanceof Error ? failure.message : "Could not read the prompt file.");
+      setPromptError(file.name + " was not loaded. " + (failure instanceof Error ? failure.message : "Could not read the prompt file."));
     } finally {
       setReadingPrompt(false);
     }
@@ -135,7 +137,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readingPrompt) return;
+    if (readingPrompt || promptError) return;
     if (!prompt) {
       setPromptError("Upload a system prompt before saving.");
       return;
@@ -143,7 +145,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "");
     const result = await send({
-      operation: id ? "save" : "create", ...(id && { agentId: id }),
+      operation: id ? "save" : "create", ...(id ? { agentId: id, draftVersion } : { requestId: requestId.current ??= crypto.randomUUID() }),
       config: {
         name: value("name"), systemPrompt: prompt,
         language: value("language"), stt: { provider: "deepgram", model: value("deepgramModel") },
@@ -152,6 +154,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
       },
     });
     if (!result) return;
+    setVersion(result.draftVersion);
     setDirty(false);
     setMessage("Draft saved.");
     if (!id) router.replace("/agents/" + result.id);
@@ -159,7 +162,7 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
   }
 
   async function publish() {
-    const result = await send({ operation: "publish", agentId: id });
+    const result = await send({ operation: "publish", agentId: id, draftVersion });
     if (result) { setMessage("Published revision " + result.version + "."); router.refresh(); }
   }
 
@@ -236,7 +239,8 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
                     Choose a UTF-8 text or Markdown file up to 1 MiB. Upload another file to replace the prompt.
                   </FieldDescription>
                   {promptError && <Alert variant="destructive" role="alert"><AlertDescription>{promptError}</AlertDescription></Alert>}
-                  {(readingPrompt || promptFile) && (
+                  {promptError && prompt && <Button type="button" variant="outline" onClick={() => setPromptError("")}>Keep {promptFile || "the current prompt"}</Button>}
+                  {!promptError && (readingPrompt || promptFile) && (
                     <p role="status" className="break-all text-sm text-muted-foreground">
                       {readingPrompt ? "Reading prompt file…" : `Loaded ${promptFile}. Review it before saving.`}
                     </p>
@@ -257,8 +261,8 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
                 )}
               </FieldSet>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={readingPrompt}>{pending && <Spinner data-icon="inline-start" />} Save draft</Button>
-                {id && <Button type="button" variant="outline" disabled={dirty || readingPrompt} onClick={publish}>Publish saved draft</Button>}
+                <Button type="submit" disabled={readingPrompt || !!promptError}>{pending && <Spinner data-icon="inline-start" />} Save draft</Button>
+                {id && <Button type="button" variant="outline" disabled={dirty || readingPrompt || !!promptError} onClick={publish}>Publish saved draft</Button>}
               </div>
             </fieldset>
           </form>
@@ -274,8 +278,8 @@ export function AgentEditor({ id, initial, serviceState, presets }: {
               ? "Save your changes before testing." : "Connect your microphone to test the saved draft."}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <BrowserTest agentId={id} canRecord={presets && presets.recordings === true}
-              disabled={!serviceReady || pending || dirty || readingPrompt} />
+            <BrowserTest agentId={id} draftVersion={draftVersion} canRecord={presets && presets.recordings === true}
+              disabled={!serviceReady || pending || dirty || readingPrompt || !!promptError} />
             {serviceState === "unavailable" && <Button type="button" variant="link" className="justify-self-start px-0"
               onClick={() => router.refresh()}>Refresh voice service status</Button>}
           </CardContent>

@@ -24,7 +24,9 @@ export async function POST(request: Request) {
   if (!result.success) return problem("Invalid voice event.", 400);
   const event = result.data;
   if (event.type === "artifacts" && (
-    (!event.transcript && !event.recordingObjectKey) ||
+    (!event.transcript && !event.recordingObjectKey && !event.recordingFailed) ||
+    ((event.part !== undefined || event.parts !== undefined) &&
+      (!event.transcript || event.part === undefined || !event.parts || event.part >= event.parts)) ||
     (event.recordingObjectKey && event.recordingObjectKey !== browserRecordingKey(event.callId))
   )) return problem("Invalid call artifacts.", 400);
   const at = new Date(event.occurredAt);
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
     const where = and(eq(calls.id, event.callId), eq(calls.kind, "browser_test"));
     const [call] = await tx.select({
       id: calls.id, organizationId: calls.organizationId, status: calls.status, startedAt: calls.startedAt,
-      transcript: calls.transcript, recordingObjectKey: calls.recordingObjectKey, captureRequested, transcriptRequested,
+      extracted: calls.extractedData, transcript: calls.transcript, recordingObjectKey: calls.recordingObjectKey, captureRequested, transcriptRequested,
     }).from(calls).where(where).for("update");
     if (!call) return false;
 
@@ -46,12 +48,28 @@ export async function POST(request: Request) {
 
     if (!receipt) return true;
     if (event.type === "artifacts") {
-      if (call.captureRequested || (call.transcriptRequested && event.transcript)) {
-        await tx.update(calls).set({
-          transcript: call.transcript ?? event.transcript,
-          recordingObjectKey: call.captureRequested ? call.recordingObjectKey ?? event.recordingObjectKey : undefined,
-        }).where(where);
+      if (!call.captureRequested && !call.transcriptRequested) return true;
+      const data = { ...(call.extracted as Record<string, unknown> | null) };
+      let transcript = call.transcript;
+      if (event.recordingFailed && call.captureRequested) data.recordingFailed = true;
+      if (event.transcript && !transcript) {
+        if (event.part === undefined || !event.parts) transcript = event.transcript;
+        else {
+          // Hold incomplete parts only on the locked call. Receipts contain no speech.
+          if (data.parts && data.parts !== event.parts) return false;
+          const pieces = (data.pieces ?? {}) as Record<number, typeof event.transcript>;
+          pieces[event.part] ??= event.transcript;
+          if (Object.keys(pieces).length === event.parts) {
+            transcript = Object.values(pieces).flat();
+            delete data.pieces;
+            delete data.parts;
+          } else Object.assign(data, { pieces, parts: event.parts });
+        }
       }
+      await tx.update(calls).set({
+        extractedData: data, transcript,
+        recordingObjectKey: call.captureRequested ? call.recordingObjectKey ?? event.recordingObjectKey : undefined,
+      }).where(where);
       return true;
     }
     if (isTerminal(call.status)) return true;

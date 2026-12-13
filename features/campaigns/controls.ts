@@ -110,12 +110,14 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
   });
 }
 
-export function listDryRunResults(organizationId: string, campaignId: string) {
+export function listDryRunResults(organizationId: string, campaignId: string, page = 1, available = false) {
   return db.select({ id: leads.id, name: sql<string>`concat_ws(' ', ${leads.firstName}, ${leads.lastName})`,
     archived: leads.deletedAt, result: recipients.result, simulation: calls.outcome,
   }).from(recipients).innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
     .leftJoin(calls, and(eq(calls.organizationId, organizationId), eq(calls.kind, "phone_test"),
       eq(calls.campaignId, campaignId), eq(calls.leadId, recipients.leadId)))
-    .where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaignId)))
-    .orderBy(sql`case when ${recipients.result} = 'eligible' then 0 when ${recipients.result} is null then 2 else 1 end`, asc(leads.firstName), asc(leads.id)).limit(50);
+    .where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaignId),
+      available ? and(isNull(calls.id), isNull(leads.deletedAt), eq(recipients.result, "eligible"),
+        eq(voiceEligibility(organizationId), "eligible")) : undefined))
+    .orderBy(sql`case when ${recipients.result} = 'eligible' then 0 when ${recipients.result} is null then 2 else 1 end`, asc(leads.firstName), asc(leads.id)).limit(available ? 50 : 51).offset((page-1)*50);
 }

@@ -28,22 +28,23 @@ function CallDetails({ call, canShare, artifacts }: { call: Call; canShare: bool
     <p className="text-xs text-muted-foreground">{[call.agent, call.campaign, call.status, call.duration != null && durationLabel(call.duration)].filter(Boolean).join(" · ")}</p>
     {artifacts && call.summary && <div className="rounded-xl bg-muted p-3"><h4 className="mb-1 text-xs font-semibold">Call summary</h4>{call.summary}</div>}
     {artifacts && (call.recorded ? <div className="rounded-xl bg-muted p-3">
-      <RecordingPlayer src={src} label={agent} seconds={call.duration ?? 0} actions={actions} />
+      <RecordingPlayer turns={call.turns} src={src} label={agent} seconds={call.duration ?? 0} actions={actions} />
     </div> : <>{call.turns && actions}<p className="text-xs text-muted-foreground">Recording unavailable</p></>)}
     {artifacts && call.turns && <LeadTranscript agent={agent} turns={call.turns} seconds={call.duration ?? 0} src={call.recorded ? src : undefined} />}
   </div>;
 }
 
-export function Timeline({ id, history, filter, operator, artifacts, canShare }: {
-  id: string; history: History; filter?: string; operator: boolean; artifacts: boolean; canShare: boolean;
+export function Timeline({ id, back, page, history, filter, operator, artifacts, canShare }: {
+  id: string; back: string; page: number; history: History; filter?: string; operator: boolean; artifacts: boolean; canShare: boolean;
 }) {
   const selected = filter && Object.hasOwn(filters, filter) ? filter : "all";
-  const events = history.filter(e => selected === "all" || e.kind === selected);
+  const events = history.slice(0, 20);
+  const href = (key: string, n: number) => "/leads/" + id + back + (back ? "&" : "?") + "activity=" + key + "&history=" + n;
   return <Card className="min-w-0">
     <CardHeader><CardTitle className="flex items-center gap-2"><h2>Activity history</h2><Badge variant="secondary">{events.length}</Badge></CardTitle>
       <nav aria-label="Filter activity" className="mt-2 flex flex-wrap gap-1">
         {Object.entries(filters).map(([key, label]) => <Button key={key} asChild size="sm" variant={key === selected ? "secondary" : "ghost"}>
-          <Link scroll={false} aria-current={selected === key ? "page" : undefined} href={"/leads/" + id + (key === "all" ? "" : "?activity=" + key)}>{label}</Link>
+          <Link scroll={false} aria-current={selected === key ? "page" : undefined} href={href(key, 1)}>{label}</Link>
         </Button>)}
       </nav>
     </CardHeader>
@@ -65,6 +66,10 @@ export function Timeline({ id, history, filter, operator, artifacts, canShare }:
           </div>
         </li>;
       })}</ol>
+      {(page > 1 || history.length > 20) && <nav aria-label="Activity pages" className="flex gap-4">
+        {page > 1 && <Link className="lead-link" href={href(selected, page-1)}>Newer</Link>}
+        {history.length > 20 && <Link className="lead-link" href={href(selected, page+1)}>Older</Link>}
+      </nav>}
       {operator && <LeadNote id={id} />}
     </CardContent>
   </Card>;

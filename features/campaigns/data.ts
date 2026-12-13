@@ -1,5 +1,6 @@
 import "server-only";
 
+import { creationId } from "@/lib/creation-id";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agentRevisions, agents, campaigns, leads, member, organization } from "@/db/schema";
@@ -10,20 +11,21 @@ import { leadScope, voiceEligibility } from "@/features/leads/audience";
 import type { AudienceFilters } from "@/features/leads/filters";
 const importSource = "file_import";
 
-export function listCampaigns(organizationId: string) {
+export function listCampaigns(organizationId: string, q = "", page = 1) {
   return db.select({
     id: campaigns.id, name: campaigns.name, status: campaigns.status, product: campaigns.product, createdAt: campaigns.createdAt, startsAt: campaigns.startsAt, endsAt: campaigns.endsAt,
-  }).from(campaigns).where(eq(campaigns.organizationId, organizationId))
-    .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(100);
+  }).from(campaigns).where(and(eq(campaigns.organizationId, organizationId),
+      q ? sql`strpos(lower(${campaigns.name}),lower(${q})) > 0` : undefined))
+    .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(26).offset((page - 1) * 25);
 }
 
 export function listPublishedAgents(organizationId: string) {
   return db.select({
-    id: agentRevisions.id, version: agentRevisions.version, name: agents.name,
+    id: agentRevisions.id, version: agentRevisions.version, name: sql<string>`coalesce(${agentRevisions.configuration}->>'name', ${agents.name})`,
   }).from(agentRevisions).innerJoin(agents, and(
     eq(agentRevisions.organizationId, agents.organizationId), eq(agentRevisions.agentId, agents.id),
   )).where(eq(agentRevisions.organizationId, organizationId))
-    .orderBy(desc(agentRevisions.createdAt), desc(agentRevisions.id)).limit(100);
+    .orderBy(agents.name, agentRevisions.agentId, desc(agentRevisions.version));
 }
 
 export async function getCampaign(organizationId: string, id: string) {
@@ -32,7 +34,7 @@ export async function getCampaign(organizationId: string, id: string) {
     product: campaigns.product, restrictToImports: campaigns.restrictToImports,
     startsAt: campaigns.startsAt, endsAt: campaigns.endsAt, controlVersion: campaigns.controlVersion,
     audienceFilters: campaigns.audienceFilters, agentRevisionId: campaigns.agentRevisionId,
-    revisionVersion: agentRevisions.version, agentName: agents.name,
+    revisionVersion: agentRevisions.version, agentName: sql<string | null>`coalesce(${agentRevisions.configuration}->>'name', ${agents.name})`,
   }).from(campaigns).leftJoin(agentRevisions, and(
     eq(campaigns.organizationId, agentRevisions.organizationId), eq(campaigns.agentRevisionId, agentRevisions.id),
   )).leftJoin(agents, and(eq(campaigns.organizationId, agents.organizationId), eq(campaigns.agentId, agents.id)))
@@ -48,6 +50,10 @@ export async function createCampaignDraft(organizationId: string, userId: string
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
     if (!actor || !locked || !canAccess(actor.role, "campaigns:manage", readPolicy(locked.metadata))) return { status: "forbidden" } as const;
 
+    const id = creationId(organizationId, userId, input.requestId);
+    const [saved] = await tx.select({ id: campaigns.id }).from(campaigns)
+      .where(and(eq(campaigns.organizationId, organizationId), eq(campaigns.id, id)));
+    if (saved) return { status: "created", id } as const;
     const [revision] = await tx.select({ id: agentRevisions.id, agentId: agentRevisions.agentId })
       .from(agentRevisions).where(and(
         eq(agentRevisions.organizationId, organizationId), eq(agentRevisions.id, input.agentRevisionId),
@@ -55,7 +61,7 @@ export async function createCampaignDraft(organizationId: string, userId: string
     if (!revision) return { status: "unknown_revision" } as const;
 
     const [draft] = await tx.insert(campaigns).values({
-      organizationId, name: input.name, description: input.description || null,
+      id, organizationId, name: input.name, description: input.description || null,
       product: input.product, status: "draft", restrictToImports: input.restrictToImports,
       audienceFilters: input.audienceFilters, agentId: revision.agentId, agentRevisionId: revision.id,
     }).returning({ id: campaigns.id });

@@ -1,6 +1,7 @@
 import { ProhibitIcon as Ban } from "@phosphor-icons/react/dist/ssr/Prohibit";
 import { CheckIcon as Check } from "@phosphor-icons/react/dist/ssr/Check";
 import { PhoneXIcon as PhoneMissed } from "@phosphor-icons/react/dist/ssr/PhoneX";
+import { ReturnToLead } from "./return-to-lead";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,10 +12,10 @@ import { leadLabel, LeadStage } from "./lead-table";
 type Lead = NonNullable<Awaited<ReturnType<typeof getLeadPage>>>["records"][number];
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-function Contact({ lead }: { lead: Lead }) {
+function Contact({ lead, query }: { lead: Lead; query: string }) {
   return <>
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <Link className="lead-link font-medium [overflow-wrap:anywhere]" href={"/leads/" + lead.id}>
+      <Link className="lead-link font-medium [overflow-wrap:anywhere]" href={"/leads/" + lead.id + query}>
         {[lead.firstName, lead.lastName].filter(Boolean).join(" ")}
       </Link>
       {lead.simulated && <Badge variant="outline">Sample</Badge>}
@@ -34,11 +35,12 @@ function OutboundStatus({ status }: { status: Lead["voice"] }) {
   </Badge>;
 }
 
-export function DirectoryTable({ records }: { records: Lead[] }) {
+export function DirectoryTable({ records, query }: { records: Lead[]; query: string }) {
   return <div className="@container/results min-w-0">
+    <ReturnToLead />
     <ul aria-label="Matching leads" className="divide-y border-t @3xl/results:hidden">
-      {records.map((lead) => <li key={lead.id} className="grid min-w-0 gap-2 py-3">
-        <Contact lead={lead} />
+      {records.map((lead) => <li data-lead={lead.id} tabIndex={-1} key={lead.id} className="grid min-w-0 gap-2 py-3">
+        <Contact query={query} lead={lead} />
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <LeadStage status={lead.status} />
           <OutboundStatus status={lead.voice} />
@@ -60,8 +62,8 @@ export function DirectoryTable({ records }: { records: Lead[] }) {
           <TableHead scope="col" className="w-[18%]">Acquisition</TableHead>
           <TableHead scope="col">Received</TableHead>
         </TableRow></TableHeader>
-        <TableBody>{records.map((lead) => <TableRow key={lead.id}>
-          <TableHead scope="row" className="whitespace-normal"><Contact lead={lead} /></TableHead>
+        <TableBody>{records.map((lead) => <TableRow data-lead={lead.id} tabIndex={-1} key={lead.id}>
+          <TableHead scope="row" className="whitespace-normal"><Contact query={query} lead={lead} /></TableHead>
           <TableCell><LeadStage status={lead.status} />{lead.score !== null && <p className="text-xs text-muted-foreground">Score {lead.score}</p>}</TableCell>
           <TableCell><OutboundStatus status={lead.voice} /></TableCell>
           <TableCell className="whitespace-normal [overflow-wrap:anywhere]">

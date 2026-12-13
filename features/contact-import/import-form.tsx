@@ -37,6 +37,20 @@ async function requestImport<T>(file: File, action: string, fields?: Record<stri
   return data as T;
 }
 
+function downloadReview(preview: ContactPreview) {
+  // Only row numbers and validation guidance. Never export contact values or excluded fields.
+  const lines = preview.rows.filter(row => row.status === "review").map(row =>
+    "Row " + row.row + " — " + row.reason);
+  const url = URL.createObjectURL(new Blob([
+    "Correct these rows in the original file, then preview it again. Exact matches will be skipped.\n\n", lines.join("\n"),
+  ], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "contact-review.txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function ReviewTable({ preview }: { preview: ContactPreview }) {
   const [filter, setFilter] = useState<(typeof states)[number]>("all");
   const [page, setPage] = useState(0);
@@ -259,6 +273,8 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
             {inspection && extraColumns(inspection.headers, mapping).length > 0 && <fieldset disabled={!!busy}>
               <legend className="mb-2 font-medium">Additional lead fields</legend>
               <p className="mb-2 text-sm text-muted-foreground">Keep selected columns on the lead profile. Remove any sensitive data before uploading.</p>
+              {extraColumns(inspection.headers, mapping).some(f => f.privateField && /pin/i.test(f.label)) &&
+                <p>PIN fields are excluded. If the column contains only postal addresses, rename it to Postal Code and upload again. Never import payment or login PINs.</p>}
               <div className="flex flex-wrap gap-3">{extraColumns(inspection.headers, mapping).map(({ index, label, privateField }) =>
                 <Field orientation="horizontal" key={index} data-disabled={privateField || !!busy}
                   className="w-fit max-w-full rounded-xl border px-3 has-[[data-state=checked]]:border-ring has-[[data-state=checked]]:bg-accent">
@@ -284,6 +300,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
             <CardDescription>PAI checks phone and email formatting and matches exact contact details. Correct rows marked for review in the source file and upload it again.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-5">
+            {preview.summary.review > 0 && <Button type="button" variant="outline" onClick={() => downloadReview(preview)}>Download review report</Button>}
             <ReviewTable key={preview.token} preview={preview} />
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" disabled={!preview.summary.ready || !!busy} onClick={confirm}>

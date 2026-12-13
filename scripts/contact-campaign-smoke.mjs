@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { verifyFixture } from "./fixture.mjs";
 
 const base = new URL(process.env.BETTER_AUTH_URL);
 const database = new URL(process.env.DATABASE_URL);
+await verifyFixture(base);
 assert([base.hostname, database.hostname].every((host) => ["localhost", "127.0.0.1"].includes(host)),
   "Use a disposable local dashboard and database.");
 const db = new pg.Client({ connectionString: database.href });
@@ -102,22 +104,23 @@ try {
   assert((await html(owner, "/leads/" + riya.id)).includes("Pune"));
   assert(!(await html(other, "/leads/" + riya.id)).includes("Pune"));
 
-  const { id: agentId } = await json(await owner("/api/voice/agents", { operation: "create", config: {
+  const { id: agentId, draftVersion } = await json(await owner("/api/voice/agents", { operation: "create", requestId: randomUUID(), config: {
     name: "Campaign fixture", systemPrompt: "Answer questions about the simulation.", language: "en-IN",
     stt: { provider: "deepgram", model: "test-model" },
     llm: { provider: "gemini", model: "test-model" },
     tts: { provider: "cartesia", voice: "default" },
   } }));
-  await json(await owner("/api/voice/agents", { operation: "publish", agentId }));
+  await json(await owner("/api/voice/agents", { operation: "publish", agentId, draftVersion }));
   const { rows: [revision] } = await db.query(
     "select id from agent_revisions where organization_id = $1 and agent_id = $2", [workspace.id, agentId],
   );
-  const campaign = { name: "Pitch draft", product: "demat", restrictToImports: true, agentRevisionId: revision.id };
+  const campaign = { requestId: randomUUID(), name: "Pitch draft", product: "demat", restrictToImports: true, agentRevisionId: revision.id };
   assert.equal((await other("/api/campaigns", campaign)).status, 404);
   assert.equal((await viewer("/api/campaigns", campaign)).status, 403);
   const { id: campaignId } = await json(await owner("/api/campaigns", campaign), 201);
   const pagePath = "/campaigns/" + campaignId;
   const withoutConsent = await (await owner(pagePath, undefined, "GET")).text();
+  assert.equal((await json(await owner("/api/campaigns", campaign), 201)).id, campaignId);
   assert(withoutConsent.includes("Pitch draft"), "The campaign heading must load");
   assert(withoutConsent.includes("Riya"), "Imported matching contacts must appear in the audience");
   assert(withoutConsent.includes("Ready for dry run"), "Imported contacts without consent can pass a dry run");
@@ -134,7 +137,7 @@ try {
   assert((await html(owner, "/leads/" + riya.id)).includes("Do not call"));
   assert(!(await html(viewer, "/leads/" + contacts[0].id)).includes("Record a Do Not Call request"));
 
-  const origin = { audienceFilters: { batch: receipts[0].batchId }, ...campaign, restrictToImports: false };
+  const origin = { audienceFilters: { batch: receipts[0].batchId }, ...campaign, requestId: randomUUID(), restrictToImports: false };
   const { id: runId } = await json(await owner("/api/campaigns", origin), 201);
   const change = (client, action, version, fields = {}) => client("/api/campaigns", { id: runId, action, version, ...fields }, "PATCH");
   const inHour = new Date(Date.now() + 3600000).toISOString();

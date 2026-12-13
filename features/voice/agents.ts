@@ -3,8 +3,9 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { pageSize } from "@/lib/directory";
 import { db } from "@/db";
-import { agentRevisions, agents } from "@/db/schema";
-import { agentConfig, type AgentConfig } from "./contract";
+import { agentRevisions, agents, member } from "@/db/schema";
+import { creationId } from "@/lib/creation-id";
+import { agentConfig, incompatiblePreset, type VoicePresets, type AgentConfig } from "./contract";
 
 type Agent = typeof agents.$inferSelect;
 
@@ -44,23 +45,52 @@ export async function findAgent(organizationId: string, id: string) {
   return agent;
 }
 
-export function createDraft(organizationId: string, config: AgentConfig) {
-  return db.insert(agents).values({ ...draftFields(config), organizationId, agentType: "voice" })
-    .returning({ id: agents.id });
+type Admin = { id: string; userId: string };
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function stillAdmin(tx: Transaction, admin: Admin) {
+  const [actor] = await tx.select({ role: member.role }).from(member)
+    .where(and(eq(member.organizationId, admin.id), eq(member.userId, admin.userId))).for("share");
+  return actor?.role === "owner" || actor?.role === "admin";
 }
 
-export function updateDraft(organizationId: string, id: string, config: AgentConfig) {
-  return db.update(agents).set({ ...draftFields(config), status: "draft" })
-    .where(and(eq(agents.organizationId, organizationId), eq(agents.id, id))).returning({ id: agents.id });
+export function saveDraft(admin: Admin, config: AgentConfig, command:
+  { operation: "save"; agentId: string; draftVersion: string } | { operation: "create"; requestId: string }) {
+  return db.transaction(async tx => {
+    if (!await stillAdmin(tx, admin)) return null;
+    const organizationId = admin.id;
+    const id = command.operation === "create" ? creationId(organizationId, admin.userId, command.requestId) : command.agentId;
+    const where = and(eq(agents.id, id), eq(agents.organizationId, organizationId));
+    const fields = { id: agents.id, draftVersion: agents.updatedAt };
+    if (command.operation === "create") {
+      const [created] = await tx.insert(agents).values({ ...draftFields(config), id, organizationId, agentType: "voice" })
+        .onConflictDoNothing().returning(fields);
+      if (created) return created;
+      const [saved] = await tx.select(fields).from(agents).where(where);
+      return saved;
+    }
+    const [agent] = await tx.select(fields).from(agents).where(where).for("update");
+    if (!agent || agent.draftVersion.toISOString() !== command.draftVersion) return null;
+    const updatedAt = new Date(Math.max(Date.now(), agent.draftVersion.getTime() + 1));
+    const [saved] = await tx.update(agents).set({ ...draftFields(config), updatedAt, status: "draft" })
+      .where(where).returning(fields);
+    return saved;
+  });
 }
 
-export function publishDraft(organizationId: string, id: string) {
+export function publishDraft(admin: Admin, id: string, draftVersion: string, presets?: VoicePresets) {
+  const organizationId = admin.id;
   return db.transaction(async (tx) => {
+    if (!await stillAdmin(tx, admin)) return null;
     const [agent] = await tx.select().from(agents)
       .where(and(eq(agents.organizationId, organizationId), eq(agents.id, id))).for("update");
     if (!agent) return null;
+    if (agent.updatedAt.toISOString() !== draftVersion) return "Draft changed. Reload before publishing.";
     const config = savedConfig(agent);
-    if (!config.success) return "invalid" as const;
+    if (!config.success) return "Save a complete draft before publishing.";
+    if (!presets) return "Voice presets unavailable. Your draft is safe. Retry publishing later.";
+    const invalid = incompatiblePreset(config.data, presets);
+    if (invalid) return "Choose an available " + invalid + " and save the draft before publishing.";
 
     const [latest] = await tx.select().from(agentRevisions).where(and(
       eq(agentRevisions.organizationId, organizationId), eq(agentRevisions.agentId, id),

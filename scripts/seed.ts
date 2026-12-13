@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { verifyFixture } from "./fixture.mjs";
 import { Pool } from "pg";
 import {
   agents, calls, campaigns, communicationConsents, conversations,
@@ -13,6 +14,7 @@ async function seed() {
   if (!databaseUrl || !slug?.startsWith("demo-")) {
     throw new Error("Set DATABASE_URL and pass the slug of a dedicated workspace beginning with demo-.");
   }
+  await verifyFixture();
   const pool = new Pool({ connectionString: databaseUrl });
   const db = drizzle(pool);
   try {

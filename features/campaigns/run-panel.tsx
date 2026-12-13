@@ -56,21 +56,25 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
     void submit({ action: "schedule", id, version, startsAt: instant(form, "start"), endsAt: instant(form, "end") });
   }
   function control(action: Action, label: string) {
-    return <Button type="button" disabled={busy || dirty || (action === "start" && !hasRevision)}
+    return <Button type="button" disabled={busy || (dirty && action !== "pause") || (action === "start" && !hasRevision)}
       variant={action === "pause" ? "outline" : "default"} onClick={() => void submit({ id, version, action })}>{label}</Button>;
   }
   return <Card><CardHeader><CardTitle><h2>Campaign dry run</h2></CardTitle>
     <CardDescription>Starting saves the audience. Each batch checks phone format and current workspace opt-outs. No calls are placed.</CardDescription></CardHeader>
     <CardContent className="grid gap-4">
-      {editable && <form key={String(startsAt) + String(endsAt)} onSubmit={save} onChange={() => setDirty(true)} className="grid gap-3">
+      {editable && <form key={String(startsAt) + String(endsAt)} onSubmit={save} onReset={() => { setDirty(false); setError(""); }} onChange={event => {
+        const form = new FormData(event.currentTarget);
+        setDirty(form.get("start") !== indiaLocal(startsAt) || form.get("end") !== indiaLocal(endsAt));
+      }} className="grid gap-3">
         <FieldGroup className="grid gap-3 sm:grid-cols-2">
           <Field><FieldLabel htmlFor="window-start">Start time (IST)</FieldLabel>
             <Input id="window-start" name="start" type="datetime-local" defaultValue={indiaLocal(startsAt)} /></Field>
           <Field><FieldLabel htmlFor="window-end">End time (IST)</FieldLabel>
             <Input id="window-end" name="end" type="datetime-local" defaultValue={indiaLocal(endsAt)} /></Field>
         </FieldGroup><Button type="submit" disabled={busy || !dirty} variant="outline" className="justify-self-start">Save time window</Button>
+        {dirty && <Button type="reset" variant="ghost" disabled={busy} className="justify-self-start">Discard changes</Button>}
       </form>}
-      {dirty && <p className="text-sm text-muted-foreground">Save the time window to use the dry run controls.</p>}
+      {dirty && <p className="text-sm text-muted-foreground">Save or discard your changes before continuing. You can still pause a running dry run.</p>}
       {progress.total > 0 && <div>
         <p className="font-medium">{progress.checked} of {progress.total} checked</p>
         <Progress value={progress.checked} max={progress.total} aria-label="Dry run progress" />

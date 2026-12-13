@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import pg from "pg";
+import { verifyFixture } from "./fixture.mjs";
 
 const base = new URL(process.env.BETTER_AUTH_URL);
 const database = new URL(process.env.DATABASE_URL);
 const secret = process.env.BETTER_AUTH_SECRET;
 const callbackToken = process.env.INVITE_EMAIL_CALLBACK_TOKEN;
-assert.ok(["localhost", "127.0.0.1"].includes(base.hostname) &&
-  ["localhost", "127.0.0.1"].includes(database.hostname) && database.pathname.includes("test"),
-"Use a local app and a disposable test database.");
+await verifyFixture(base);
 assert.ok(secret?.length >= 32 && callbackToken?.length >= 32);
 const pool = new pg.Pool({ connectionString: database.href });
 

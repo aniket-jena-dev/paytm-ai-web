@@ -48,6 +48,7 @@ async function CampaignDetails({ params, searchParams }: Props) {
   if (!campaign) notFound();
   const [manager, progress] = await Promise.all([getAuthorizedWorkspace("campaigns:manage"), dryRunProgress(workspace.organizationId, id)]);
   const test = twilioConfig();
+  const page = Number((await searchParams).page);
 
   return (
     <>
@@ -89,9 +90,10 @@ async function CampaignDetails({ params, searchParams }: Props) {
           endsAt={campaign.endsAt?.toISOString() ?? null} manager={!!manager} progress={progress} hasRevision={!!campaign.agentRevisionId} />
         {test && test.TWILIO_TEST_OPERATOR_ID === manager?.user.id && test.TWILIO_TEST_CAMPAIGN_ID === id &&
           hasWorkspacePermission(manager.role, "voice:manage") && campaign.status === "preview_completed" &&
+          (!campaign.startsAt || campaign.startsAt <= new Date()) && (!campaign.endsAt || campaign.endsAt > new Date()) &&
           <IvrTest campaignId={id} suffix={test.TWILIO_TEST_TO.slice(-4)} />}
         <Suspense fallback={<Loading />}>
-          {campaign.status.startsWith("preview_") ? <SavedAudience organizationId={workspace.organizationId} campaign={campaign}
+          {campaign.status.startsWith("preview_") ? <SavedAudience page={Number.isInteger(page) && page > 0 && page <= 1000000 ? page : 1} organizationId={workspace.organizationId} campaign={campaign}
             canSimulate={hasWorkspacePermission(manager?.role, "voice:manage")} /> : <AudiencePreview organizationId={workspace.organizationId} campaign={campaign} />}
         </Suspense>
       </div>
@@ -130,23 +132,32 @@ async function NewCampaign({ filters }: { filters?: AudienceFilters }) {
   );
 }
 
-async function SavedAudience({ organizationId, campaign, canSimulate }: { organizationId: string; campaign: Campaign; canSimulate: boolean }) {
-  const rows = await listDryRunResults(organizationId, campaign.id);
+async function SavedAudience({ organizationId, campaign, canSimulate, page }: { page: number; organizationId: string; campaign: Campaign; canSimulate: boolean }) {
+
   const now = new Date();
   const open = campaign.status !== "preview_paused" && (!campaign.startsAt || campaign.startsAt <= now)
     && (!campaign.endsAt || campaign.endsAt > now);
+  const [rows, available] = await Promise.all([
+    listDryRunResults(organizationId, campaign.id, page),
+    canSimulate && open ? listDryRunResults(organizationId, campaign.id, 1, true) : [],
+  ]);
   return <Card><CardHeader><CardTitle><h2>Saved audience</h2></CardTitle>
-    <CardDescription>Up to 50 contacts, with eligible contacts first. Each result reflects eligibility at the time of its check.</CardDescription></CardHeader>
+    <CardDescription>Page {page} · Eligible contacts first. Each result reflects eligibility at the time of its check.</CardDescription></CardHeader>
     <CardContent>
       {canSimulate && open && <PhoneSimulation id={campaign.id} version={campaign.controlVersion}
-        contacts={rows.filter(row => row.result === "eligible" && !row.archived && !row.simulation)
+        contacts={available
           .map(row => [row.id, row.name + " · " + row.id.slice(0, 6)])} />}
       <Table aria-label="Saved audience"><TableHeader><TableRow><TableHead>Lead</TableHead><TableHead>Dry run result</TableHead></TableRow></TableHeader>
-      <TableBody>{rows.map((row) => <TableRow key={row.id}><TableHead scope="row">
+      <TableBody>{rows.slice(0, 50).map((row) => <TableRow key={row.id}><TableHead scope="row">
         {row.archived ? row.name : <Link className="lead-link" href={"/leads/" + row.id}>{row.name}</Link>}</TableHead>
         <TableCell>{row.result ? voiceLabels[row.result as keyof typeof voiceLabels] ?? "Archived" : "Awaiting check"}
           {row.simulation && <div className="text-xs text-muted-foreground">{row.simulation}</div>}</TableCell>
-      </TableRow>)}</TableBody></Table></CardContent></Card>;
+      </TableRow>)}</TableBody></Table>
+      <nav className="flex gap-4" aria-label="Audience pages">
+        {page > 1 && <Link className="lead-link" href={"?page=" + (page-1)}>Previous</Link>}
+        {rows.length > 50 && <Link className="lead-link" href={"?page=" + (page+1)}>Next</Link>}
+      </nav>
+    </CardContent></Card>;
 }
 
 async function AudiencePreview({ organizationId, campaign }: { organizationId: string; campaign: Campaign }) {

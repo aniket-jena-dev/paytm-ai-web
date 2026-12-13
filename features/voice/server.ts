@@ -7,7 +7,7 @@ import { voicePresets } from "./contract";
 export async function voiceAdmin() {
   const access = await getWorkspaceAccess();
   if (!access?.active || !hasWorkspacePermission(access.active.role, "voice:manage")) return null;
-  return access.active;
+  return { ...access.active, userId: access.user.id };
 }
 
 export function sameOrigin(request: Request) {
@@ -30,7 +30,7 @@ export function voiceService() {
 export async function getVoicePresets(service: NonNullable<ReturnType<typeof voiceService>>) {
   try {
     const response = await fetch(new URL("/v1/test-presets", service.url), {
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12_000),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(3500),
       headers: { authorization: "Bearer " + service.token },
     });
     if (!response.ok) return undefined;

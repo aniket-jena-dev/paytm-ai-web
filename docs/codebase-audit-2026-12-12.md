@@ -6,6 +6,22 @@
 
 The 34 entries include reproduced bugs, issues traced in source, performance risks and cleanup candidates. Start with the fixture checks in 01 before any database-writing tests. The quickest visible fixes are 06, 07, 13 and 32. The most important data integrity checks are 02, 03, 08 and 29.
 
+## Repair verification, 13 December
+
+The findings below preserve the original audit. These checks used a disposable database and synthetic calls unless specified.
+
+| Findings | Changes and checks |
+| --- | --- |
+| 01 | Smoke processes and the dashboard prove a shared fixture identity. A database name, server port and loopback check also guard seeding. Use a random 64-character lowercase hexadecimal PAI_FIXTURE_TOKEN only for local QA on a high port, with a database named qa, pai_test or pai_qa. |
+| 02, 07, 12, 17, 18, 29 | New voice captures report PCM-relative turn offsets and chunk long transcripts. Partial capture is flagged. Legacy timing is estimated and a missing match stays untimed. Chrome verified zero initial WAV requests, one on playback and accessible controls across query transitions. Signed callback tests covered late, reordered and duplicate events. Configure PAI_PUBLIC_ORIGIN for localhost only when using the deployed database and storage. |
+| 03, 04, 15, 31, 32 | Draft versions protect publish, test and update. New draft retries use tenant and operator scoped IDs. Published labels use the saved snapshot. Presets are checked at publish. Chrome verified explicit recovery after an invalid prompt. Deepgram startup without Cartesia passed with synthetic settings. |
+| 05, 06, 09, 34 | Paginated campaigns and saved results, removed the revision cutoff and queried remaining contacts separately. The simulation test reached 101 same-name contacts in batches of 50, 50 and 1. Chrome verified discard and pause with unsaved dates. The IVR window is checked before reservation and dispatch. Stale attempts show an unconfirmed result. No live dialing was tested. |
+| 08 | Voice service 50c8ddc isolates disconnect errors, reports recording failures, retries throttling and checkpoints transient failures in encrypted private storage on Cloud Run. Restart recovery was tested with fake storage. It scans today and yesterday in UTC. A crash before checkpointing or a concurrent storage outage can still lose an event. The private bucket needs a retention policy for the callback-retries prefix. |
+| 10, 11, 14, 16, 33 | Directory links preserve filters. Metadata views link related records with independent artifact authorization. Overview cohorts are labeled. Import preview offers a review report and explains ambiguous PIN headings. |
+| 13, 30 | Recipient-level queue status, rejection guidance and verified sender configuration. Resend accepted a simulator message. A real inbox remains unverified. Removing a member clears and logs only that workspace's assignments. |
+| 19–25 | Migration 0009 adds seven indexes. PostgreSQL used normalized phone and email indexes and the active lead order index with 100,000 synthetic contacts. The timeline pages lightweight references before loading details and passed a 500-event check. The voice preset and upstream header waits are bounded. Shared playback still buffers a blob. Further load profiling, import contention, voice scaling and DOM profiling remain open. |
+| 26–28 | Cleanup candidates remain separate from confirmed defects. |
+
 ## Scope and evidence
 
 I inventoried both repositories, followed the main dashboard, API, database, Cloud Tasks and voice paths, and checked imports across tracked JS and TypeScript. Paths prefixed with `voice/` refer to the sibling `services/voice-agent-service/server/` directory. Source findings below follow directly from the implementation. Items marked risk need measurement or a failure test before changing infrastructure.

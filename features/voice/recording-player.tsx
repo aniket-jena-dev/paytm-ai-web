@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { timestamp } from "./timing";
+import { timestamp, type Cue, type Turn } from "./timing";
 import { PauseIcon as Pause } from "@phosphor-icons/react/dist/ssr/Pause";
 import { PlayIcon as Play } from "@phosphor-icons/react/dist/ssr/Play";
 import { ArrowCounterClockwiseIcon as RotateCcw } from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise";
@@ -18,10 +18,23 @@ import { Slider } from "@/components/ui/slider";
 
 const speeds = ["0.75", "1", "1.25", "1.5", "2"];
 
-type Track = { src: string; label: string; path: string; seconds: number };
+type Track = { src: string; label: string; path: string; seconds: number; turns?: Turn[] };
 function usePlayback() {
   const audio = useRef<HTMLAudioElement>(null);
   const [track, setTrack] = useState<Track>();
+  const [inline, setInline] = useState<string>();
+  const [analysis, setAnalysis] = useState<{src: string; cues: Cue[]}>();
+  const media = useRef<{ worker?: Worker; url?: string }>({});
+  useEffect(() => {
+    const handle = media.current;
+    return () => release(handle);
+  }, []);
+  function release(handle: typeof media.current) {
+    handle.worker?.terminate();
+    if (handle.url) URL.revokeObjectURL(handle.url);
+    handle.worker = undefined;
+    handle.url = undefined;
+  }
   const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -35,6 +48,8 @@ function usePlayback() {
     player?.pause();
     player?.removeAttribute("src");
     player?.load();
+    release(media.current);
+    setAnalysis(undefined);
     setTrack(undefined);
     setDuration(0);
     setPosition(0);
@@ -44,7 +59,7 @@ function usePlayback() {
   }
 
   function seek(value: number) {
-    if (!audio.current || !track) return;
+    if (!audio.current || !track || media.current.worker) return;
     audio.current.currentTime = Math.max(0, Math.min(value, duration || track.seconds));
     setPosition(audio.current.currentTime);
   }
@@ -56,13 +71,43 @@ function usePlayback() {
       player.pause();
       return;
     }
+    setTrack({ ...next, path: same ? next.path : location.pathname + location.search });
     if (!same || error) {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      release(media.current);
+      setAnalysis(undefined);
       setDuration(0);
       setPosition(at ?? 0);
+      if (next.turns?.length && !next.turns.some(t => t.captured || t.startMs !== undefined)) {
+        setLoading(true);
+        setError(false);
+        const handle = media.current;
+        const worker = new Worker(new URL("./legacy-audio.worker.ts", import.meta.url));
+        handle.worker = worker;
+        const finish = (blob?: Blob, cues: Cue[] = []) => {
+          if (handle.worker !== worker) return;
+          worker.terminate();
+          handle.worker = undefined;
+          setAnalysis({ src: next.src, cues });
+          handle.url = blob && URL.createObjectURL(blob);
+          player.src = handle.url ?? next.src;
+          player.playbackRate = Number(speed);
+          if (at !== undefined) player.currentTime = at;
+          void player.play().catch(() => {
+            if (player.paused) setLoading(false);
+          });
+        };
+        worker.onmessage = e => finish(e.data.blob, e.data.cues);
+        worker.onerror = () => finish();
+        worker.postMessage({ src: new URL(next.src, location.origin).href, turns: next.turns });
+        return;
+      }
       player.src = next.src;
       player.playbackRate = Number(speed);
     }
-    setTrack(next);
+    if (media.current.worker) return;
     if (at !== undefined) player.currentTime = at;
     setError(false);
     setLoading(player.paused);
@@ -90,19 +135,18 @@ function usePlayback() {
     onCanPlay={() => setLoading(false)}
     onPause={() => { setPlaying(false); setLoading(false); }}
     onError={() => { setError(true); setLoading(false); setPlaying(false); }} />;
-  return { track, position, playing, loading, duration, speed, muted, error, close, toggle, seek, setMuted, setSpeed, element };
+  return { inline, setInline, analysis, track, position, playing, loading, duration, speed, muted, error, close, toggle, seek, setMuted, setSpeed, element };
 }
 
 const Playback = createContext<ReturnType<typeof usePlayback> | null>(null);
 
 export function PlaybackProvider({ children }: { children: ReactNode }) {
   const state = usePlayback();
-  const path = usePathname();
   const { track, playing, position, duration, close, toggle } = state;
   return <Playback.Provider value={state}>
     {state.element}
     {children}
-    {track && track.path !== path && <aside aria-label="Minimized recording"
+    {track && state.inline !== track.src && <aside aria-label="Minimized recording"
       className="fixed right-3 bottom-3 z-40 flex w-[min(25rem,calc(100vw-1.5rem))] items-center gap-2 rounded-2xl border bg-card p-3 text-card-foreground shadow-lg">
       <Button size="icon" aria-label={playing ? "Pause recording" : "Play recording"} onClick={() => toggle(track)}>
         {playing ? <Pause weight="duotone" /> : <Play weight="duotone" />}</Button>
@@ -119,8 +163,8 @@ export function useRecording(src: string) {
   return { ...state, active: state.track?.src === src };
 }
 
-export function RecordingPlayer({ src, label = "Recording", seconds = 0, actions }: {
-  src: string; label?: string; seconds?: number; actions?: ReactNode;
+export function RecordingPlayer({ src, label = "Recording", seconds = 0, actions, turns }: {
+  src: string; label?: string; seconds?: number; actions?: ReactNode; turns?: Turn[];
 }) {
   const path = usePathname();
   const state = useRecording(src);
@@ -130,7 +174,13 @@ export function RecordingPlayer({ src, label = "Recording", seconds = 0, actions
   const duration = (active && state.duration) || seconds;
   const error = active && state.error;
   const position = active ? state.position : 0;
-  const track = { src, label, seconds, path };
+  const track = { src, label, seconds, path, turns };
+  const { setInline } = state;
+  useEffect(() => {
+    if (!active) return;
+    setInline(src);
+    return () => setInline(undefined);
+  }, [active, src, setInline]);
   function seek(value: number) {
     if (active) state.seek(value);
     else void toggle(track, Math.max(0, Math.min(duration, value)));

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { Turn } from "./timing";
+import { possiblyIncomplete, type Turn } from "./timing";
 
 export function RecordingActions({ id, recorded, turns, canShare, sharing, agent }: {
   id: string; recorded: boolean; turns?: Turn[]; canShare: boolean; sharing: boolean; agent: string;
@@ -21,12 +21,13 @@ export function RecordingActions({ id, recorded, turns, canShare, sharing, agent
     setBusy(true);
     try {
       const response = await fetch(src + "/share", { method: revoke ? "DELETE" : "POST" });
+      if (response.status === 503) return toast.error("Open the deployed workspace to share a recording.");
       if (!response.ok) throw Error();
-      const { token } = await response.json();
+      const { token, origin } = await response.json();
       setShared(!revoke);
       setLink("");
       if (revoke) return toast.success("Recording link revoked.");
-      const url = window.location.origin + "/listen#" + token;
+      const url = origin + "/listen#" + token;
       setLink(url);
       try {
         await navigator.clipboard.writeText(url);
@@ -37,7 +38,8 @@ export function RecordingActions({ id, recorded, turns, canShare, sharing, agent
   }
 
   function downloadTranscript() {
-    const text = turns?.map(turn => (turn.speaker === "caller" ? "Caller" : agent) +
+    if (!turns) return;
+    const text = (possiblyIncomplete(turns) ? "Transcript may be incomplete.\n\n" : "") + turns.map(turn => (turn.speaker === "caller" ? "Caller" : agent) +
       (turn.interrupted ? " (interrupted)" : "") + "\n" + turn.text).join("\n\n");
     if (!text) return;
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +19,7 @@ import { describeAudience } from "./labels";
 type PublishedAgent = { id: string; name: string; version: number };
 
 export function CampaignForm({ agents, filters }: { agents: PublishedAgent[]; filters?: AudienceFilters }) {
+  const request = useRef<string | null>(null);
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -43,6 +44,7 @@ export function CampaignForm({ agents, filters }: { agents: PublishedAgent[]; fi
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          requestId: request.current ??= crypto.randomUUID(),
           name,
           description: value("description") || null,
           product: filters || value("product") === "any" ? null : value("product"),

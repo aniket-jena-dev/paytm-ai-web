@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
+import { verifyFixture } from "./fixture.mjs";
 
 const base = new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3044");
 const database = new URL(process.env.DATABASE_URL);
+await verifyFixture(base);
 const loopback = ["localhost", "127.0.0.1", "[::1]"];
 assert(loopback.includes(base.hostname) && loopback.includes(database.hostname),
   "Use a disposable local application and database.");
@@ -91,11 +93,11 @@ try {
 
   const week = await (await first.request("/overview?period=7")).text();
   assert.match(week, /Riya Demo/);
-  assert.match(week, /1 of 1 eligible leads/);
+  assert.match(week, /1 of 1 non-sample leads/);
   assert.match(week, /Active campaigns now/);
   assert.doesNotMatch(week, /Older Fixture/);
   const month = await (await first.request("/overview?period=30")).text();
-  assert(/1 of 2 eligible leads/.test(month), "The 30-day cohort must include the older fixture");
+  assert(/1 of 2 non-sample leads/.test(month), "The 30-day cohort must include the older fixture");
   const list = await (await first.request("/leads")).text();
   assert(/Verified Fixture/.test(list) && /Older Fixture/.test(list), "Workspace leads must include both fixture records");
   assert.match(await (await first.request("/leads/" + eligible.id)).text(), /Contact and acquisition/);

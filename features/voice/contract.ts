@@ -38,6 +38,17 @@ export const voicePresets = z.strictObject({
 });
 export type VoicePresets = z.infer<typeof voicePresets>;
 
+export function incompatiblePreset(config: AgentConfig, presets: VoicePresets) {
+  if (!presets.languages.includes(config.language)) return "language";
+  if (config.stt.model !== presets.stt.model) return "speech recognition model";
+  if (!(presets.llmModels ?? [presets.llm.model]).includes(config.llm.model)) return "Gemini model";
+  const provider = presets.ttsProviders?.find(p => p.id === config.tts.provider);
+  if (!provider && config.tts.provider !== presets.tts.provider) return "speech provider";
+  const voices = provider?.voices ?? presets.voices ?? [];
+  if (config.tts.voice !== (provider?.defaultVoice ?? presets.tts.voice) &&
+      !voices.some(v => v.id === config.tts.voice)) return "voice";
+}
+
 export const voiceConnection = z.strictObject({
   version: z.literal(1),
   token: z.string().min(16).max(4096),
@@ -52,9 +63,13 @@ export const voiceConnection = z.strictObject({
 
 export const callTranscript = z.array(z.strictObject({
   speaker: z.enum(["caller", "agent"]),
-  text: z.string().trim().min(1).max(1000),
+  text: z.string().trim().min(1).max(8000),
   interrupted: z.boolean(),
-})).min(1).max(120);
+  startMs: z.number().int().min(0).max(600000).optional(),
+  endMs: z.number().int().min(0).max(600000).optional(),
+  partial: z.boolean().optional(),
+  captured: z.boolean().optional(),
+})).min(1).max(600);
 
 const voiceEventBase = z.strictObject({
   version: z.literal(1), id: z.uuid(), callId: z.uuid(),
@@ -70,6 +85,9 @@ export const voiceEvent = z.discriminatedUnion("type", [
   voiceEventBase.extend({
     type: z.literal("artifacts"),
     transcript: callTranscript.optional(),
+    part: z.number().int().min(0).max(63).optional(),
+    parts: z.number().int().min(1).max(64).optional(),
+    recordingFailed: z.literal(true).optional(),
     recordingObjectKey: z.string().max(80).optional(),
   }),
 ]);

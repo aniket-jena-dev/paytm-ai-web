@@ -66,7 +66,7 @@ function gatherIce(peer: RTCPeerConnection, signal: AbortSignal) {
   });
 }
 
-export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string; canRecord?: boolean; disabled: boolean }) {
+export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { agentId: string; draftVersion?: string; canRecord?: boolean; disabled: boolean }) {
   const running = useRef<Attempt | null>(null);
   const output = useRef<HTMLAudioElement>(null);
   const [status, setStatus] = useState("Ready");
@@ -134,7 +134,7 @@ export function BrowserTest({ agentId, canRecord, disabled }: { agentId: string;
       const provision = await fetch(sessionsUrl, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          agentId, rehearsal: voiceRehearsal.safeParse(rehearsal).data,
+          agentId, draftVersion, rehearsal: voiceRehearsal.safeParse(rehearsal).data,
           capture: canRecord && capture === "both" ? true : undefined,
           transcriptOnly: capture === "text" ? true : undefined,
         }),

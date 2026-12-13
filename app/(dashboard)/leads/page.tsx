@@ -8,6 +8,7 @@ import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getLeadPage } from "@/features/leads/data";
+import { listQuery } from "@/lib/directory";
 import { DirectoryTable } from "@/features/leads/directory";
 import { DirectoryFilters } from "@/features/leads/directory-filters";
 import { filterQuery, readAudienceFilters, type QueryParams } from "@/features/leads/filters";
@@ -70,7 +71,7 @@ async function LeadResults({ searchParams }: Props) {
     <CardContent className="grid gap-4">
       <DirectoryFilters key={query + "&sort=" + sort} filters={filters} sort={sort}
         stages={data.stages} products={data.products} sources={data.sources} batches={data.batches} campaigns={data.attributed} />
-      {data.records.length ? <DirectoryTable records={data.records} /> : <WorkspaceEmpty icon={<Inbox weight="duotone" aria-hidden="true" />}
+      {data.records.length ? <DirectoryTable query={listQuery("leads", params)} records={data.records} /> : <WorkspaceEmpty icon={<Inbox weight="duotone" aria-hidden="true" />}
         title={query ? "No matching leads" : "No leads yet"} description={query ? "Adjust or clear the filters to see more leads." : "Import a contact list to build your first audience."} />}
       {data.pageCount > 1 && <nav aria-label="Lead pages" className="lead-pagination">
         {data.page > 1 && <Button asChild variant="outline"><Link href={pageLink(data.page - 1)}>Previous</Link></Button>}

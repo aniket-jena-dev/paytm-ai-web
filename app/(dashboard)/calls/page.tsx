@@ -8,7 +8,7 @@ import { z } from "zod";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { canAccess } from "@/lib/workspace-policy";
 import { listCalls } from "@/features/voice/call-records";
-import { directoryQuery, durationLabel, pageSize, workspaceTime, type DirectoryProps } from "@/lib/directory";
+import { listQuery, directoryQuery, durationLabel, pageSize, workspaceTime, type DirectoryProps } from "@/lib/directory";
 import { DirectoryPages, DirectorySearch } from "@/components/directory-tools";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,7 +36,7 @@ async function CallRecords({ searchParams }: DirectoryProps) {
   const filtered = Object.values(filters).some(Boolean) || page > 1;
 
   return <Card><CardContent className="grid min-w-0 gap-4">
-    <DirectorySearch path="/calls" placeholder="Search by agent or outcome" values={values}
+    <DirectorySearch path="/calls" placeholder="Search agent, lead, campaign or outcome" values={values}
       fixed={agent ? { agent } : {}} filters={[
         { name: "kind", label: "All call types", options: kinds },
         { name: "status", label: "All statuses", options: statuses },
@@ -45,12 +45,13 @@ async function CallRecords({ searchParams }: DirectoryProps) {
     {!rows.length ? <WorkspaceEmpty icon={<Phone weight="duotone" aria-hidden="true" />} title={filtered ? "No matching calls" : "No calls yet"}
       description={filtered ? "Clear the filters to review all calls." : "Your first browser test will appear here."} /> :
       <ul aria-label="Workspace call history" className="directory-rows">
-        {rows.slice(0, pageSize).map((call) => <li key={call.id} className="call-row">
+        {rows.slice(0, pageSize).map((call) => <li key={call.id} id={call.id} tabIndex={-1} className="call-row">
           <div className="grid min-w-0 gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold [overflow-wrap:anywhere]">{call.name ?? "Unassigned"}</span>
               <Badge variant="outline">{kinds[call.kind]}</Badge>
             </div>
+            {(call.lead || call.campaign) && <p className="text-sm">{[call.lead, call.campaign].filter(Boolean).join(" · ")}</p>}
             {call.date && <time dateTime={call.date.toISOString()} className="text-xs text-muted-foreground">{workspaceTime.format(call.date)} IST</time>}
           </div>
           <div className="grid min-w-0 gap-1">
@@ -61,10 +62,10 @@ async function CallRecords({ searchParams }: DirectoryProps) {
             {call.outcome && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{call.outcome}</p>}
             {call.status === "Result unavailable" && <p className="text-xs text-muted-foreground">No final result received.</p>}
           </div>
-          {call.kind === "test" && artifacts && <div className="flex items-center gap-3">
+          {<div className="flex items-center gap-3">
             {call.recording && <Headphones weight="duotone" role="img" aria-label="Recording available" className="size-4" />}
             {call.transcript && <ScrollText weight="duotone" role="img" aria-label="Transcript available" className="size-4" />}
-            <Link className="directory-name mobile-tap inline-flex items-center" href={"/calls/" + call.id}>
+            <Link className="directory-name mobile-tap inline-flex items-center" href={"/calls/" + call.id + listQuery("calls", params)}>
               Details<ChevronRight weight="bold" aria-hidden="true"  className="size-4" />
             </Link>
           </div>}

@@ -44,7 +44,7 @@ async function Editor({ params, searchParams }: Props) {
           <Link href="/agents/new?template=meera">Start a Meera draft</Link>
         </Button>}
       </header>
-      <AgentEditor key={meera ? "meera" : id} id={agent?.id} initial={initial}
+      <AgentEditor key={meera ? "meera" : id} id={agent?.id} version={agent?.updatedAt.toISOString()} initial={initial}
         serviceState={!service ? "unconfigured" : presets ? "reachable" : "unavailable"} presets={presets ?? undefined} />
       {versions.length > 0 && (
         <Card>

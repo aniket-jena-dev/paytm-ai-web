@@ -8,9 +8,11 @@ export async function streamRecording(request: Request, id: string) {
   const headers = new Headers({ authorization: "Bearer " + service.token });
   const range = request.headers.get("range");
   if (range) headers.set("range", range);
+  const timeout = new AbortController();
+  const deadline = setTimeout(() => timeout.abort(), 45_000);
   try {
     const upstream = await fetch(new URL("/v1/test-recordings/" + id, service.url), {
-      headers, redirect: "error", cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]),
+      headers, redirect: "error", cache: "no-store", signal: AbortSignal.any([request.signal, timeout.signal]),
     });
     if (!upstream.ok || upstream.headers.get("content-type") !== "audio/wav") {
       await upstream.body?.cancel();
@@ -32,5 +34,8 @@ export async function streamRecording(request: Request, id: string) {
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return problem("Recording is temporarily unavailable.", 502);
+  } finally {
+    // Once headers arrive, a slow transfer should still finish.
+    clearTimeout(deadline);
   }
 }

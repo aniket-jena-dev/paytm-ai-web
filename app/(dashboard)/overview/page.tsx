@@ -55,7 +55,7 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
     <div className="overview-content">
       <Card size="sm" aria-labelledby="pipeline-heading">
         <CardHeader>
-          <CardTitle><h2 id="pipeline-heading">Onboarding pipeline</h2></CardTitle>
+          <CardTitle><h2 id="pipeline-heading">Onboarding pipeline · Includes samples</h2></CardTitle>
           <CardDescription>
             Leads received in the last {days} days. Each step counts leads at or beyond that stage.
           </CardDescription>
@@ -80,8 +80,8 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
             <div>
               <dt>Verified conversion rate</dt><dd>{verifiedRate}</dd>
               <dd className="metric-detail">
-                {data.realTotal ? `${countFormat.format(data.verified)} of ${countFormat.format(data.realTotal)} eligible leads`
-                  : "No eligible leads"}
+                {data.realTotal ? `${countFormat.format(data.verified)} of ${countFormat.format(data.realTotal)} non-sample leads`
+                  : "No non-sample leads"}
               </dd>
             </div>
           </dl>

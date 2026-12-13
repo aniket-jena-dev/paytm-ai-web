@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { agentConfig, MAX_AGENT_REQUEST_BYTES } from "@/features/voice/contract";
-import { createDraft, findAgent, publishDraft, updateDraft } from "@/features/voice/agents";
+import { findAgent, publishDraft, saveDraft } from "@/features/voice/agents";
 import { archiveAgentPrompt } from "@/features/voice/prompt-storage";
-import { problem, readJson, sameOrigin, voiceAdmin } from "@/features/voice/server";
+import { problem, readJson, sameOrigin, voiceAdmin, voiceService, getVoicePresets } from "@/features/voice/server";
 
 const input = z.discriminatedUnion("operation", [
-  z.strictObject({ operation: z.literal("create"), config: agentConfig }),
-  z.strictObject({ operation: z.literal("save"), agentId: z.uuid(), config: agentConfig }),
-  z.strictObject({ operation: z.literal("publish"), agentId: z.uuid() }),
+  z.strictObject({ operation: z.literal("create"), requestId: z.uuid(), config: agentConfig }),
+  z.strictObject({ operation: z.literal("save"), agentId: z.uuid(), draftVersion: z.iso.datetime(), config: agentConfig }),
+  z.strictObject({ operation: z.literal("publish"), agentId: z.uuid(), draftVersion: z.iso.datetime() }),
 ]);
 
 export async function POST(request: Request) {
@@ -22,9 +22,10 @@ export async function POST(request: Request) {
 
   const command = body.data;
   if (command.operation === "publish") {
-    const version = await publishDraft(workspace.id, command.agentId);
+    const service = voiceService();
+    const version = await publishDraft(workspace, command.agentId, command.draftVersion, service ? await getVoicePresets(service) : undefined);
     if (version === null) return problem("Agent not found.", 404);
-    if (version === "invalid") return problem("Save a complete draft before publishing.", 409);
+    if (typeof version === "string") return problem(version, 409);
     return Response.json({ id: command.agentId, version });
   }
 
@@ -38,8 +39,6 @@ export async function POST(request: Request) {
     return problem("Could not store the system prompt. Try again.", 503);
   }
 
-  const [agent] = command.operation === "create"
-    ? await createDraft(workspace.id, command.config)
-    : await updateDraft(workspace.id, command.agentId, command.config);
-  return agent ? Response.json(agent) : problem("Agent not found.", 404);
+  const agent = await saveDraft(workspace, command.config, command);
+  return agent ? Response.json(agent) : problem("Draft changed or unavailable. Copy your edits and reload.", 409);
 }

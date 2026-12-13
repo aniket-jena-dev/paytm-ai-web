@@ -1,8 +1,8 @@
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { calls } from "@/db/schema";
-import { findAgent, savedConfig } from "@/features/voice/agents";
+import { agents, calls } from "@/db/schema";
+import { findAgent, savedConfig, stillAdmin } from "@/features/voice/agents";
 import { terminalStatuses, voiceConnection, voiceRehearsal } from "@/features/voice/contract";
 import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
 
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const workspace = await voiceAdmin();
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
   const input = z.strictObject({
-    agentId: z.uuid(), rehearsal: voiceRehearsal.optional(), capture: z.literal(true).optional(),
+    agentId: z.uuid(), draftVersion: z.iso.datetime(), rehearsal: voiceRehearsal.optional(), capture: z.literal(true).optional(),
     transcriptOnly: z.literal(true).optional(),
   }).refine(({ capture, transcriptOnly }) => !(capture && transcriptOnly)).safeParse(await readJson(request));
   if (!input.success) return problem("Invalid agent or rehearsal.", 400);
@@ -25,12 +25,21 @@ export async function POST(request: Request) {
   const service = voiceService();
   if (!service) return problem("Voice service is not configured.", 503);
 
-  const [call] = await db.insert(calls).values({
+  const call = await db.transaction(async tx => {
+    if (!await stillAdmin(tx, workspace)) return;
+    const [current] = await tx.select({ version: agents.updatedAt }).from(agents)
+      .where(and(eq(agents.id, agent.id), eq(agents.organizationId, workspace.id))).for("share");
+    if (current?.version.toISOString() !== input.data.draftVersion ||
+        agent.updatedAt.toISOString() !== input.data.draftVersion) return;
+    const [created] = await tx.insert(calls).values({
     organizationId: workspace.id, agentId: agent.id, kind: "browser_test", direction: "browser",
     status: "connecting", testConfiguration: config.data, testExpiresAt: new Date(Date.now() + 15 * 60_000),
     extractedData: input.data.capture ? { captureRequested: true } :
       input.data.transcriptOnly ? { transcriptRequested: true } : undefined,
-  }).returning({ id: calls.id });
+    }).returning({ id: calls.id });
+    return created;
+  });
+  if (!call) return problem("Draft changed or unavailable. Reload before testing.", 409);
 
   try {
     const response = await fetch(new URL("/v1/test-sessions", service.url), {
@@ -88,23 +97,18 @@ export async function DELETE(request: Request) {
   if (!call) return problem("Test session not found.", 404);
   const service = voiceService();
   if (terminalStatuses.some((status) => status === call.status)) return new Response(null, { status: 204 });
-  let acknowledged = false;
   if (service) {
     try {
-      const response = await fetch(new URL("/v1/test-sessions/" + call.id, service.url), {
+      await fetch(new URL("/v1/test-sessions/" + call.id, service.url), {
         method: "DELETE", redirect: "error", signal: AbortSignal.timeout(4_000),
         headers: { authorization: "Bearer " + service.token },
       });
-      acknowledged = response.ok;
     } catch { /* The browser has closed its peer. The service also enforces expiry. */ }
   }
-  const failed = input.data.reason === "connection_failed";
-  const awaitingCompletion = sql`${acknowledged && !failed} and ${calls.status} in ('connected', 'ending')`;
+  // A lost DELETE acknowledgement says nothing about the media outcome.
+  // The read model expires pending results. Only signed callbacks finalize them.
   await db.update(calls).set({
-    status: sql`case when ${awaitingCompletion} then 'ending' else ${failed ? "failed" : "cancelled"} end`,
-    endedAt: sql`case when ${awaitingCompletion} then null else now() end`,
-    testExpiresAt: sql`case when ${awaitingCompletion} then least(${calls.testExpiresAt}, now() + interval '30 seconds') else ${calls.testExpiresAt} end`,
-    outcome: sql`case when ${awaitingCompletion} then null else ${failed ? "Browser connection failed" : "Operator ended the test"} end`,
+    status: "ending", testExpiresAt: sql`least(${calls.testExpiresAt}, now() + interval '60 seconds')`,
   }).where(and(where, notInArray(calls.status, [...terminalStatuses])));
   return new Response(null, { status: 204 });
 }

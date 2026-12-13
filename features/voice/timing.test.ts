@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { estimateCues, type Turn } from "./timing";
+import { alignSpeech, possiblyIncomplete, estimateCues, type Turn } from "./timing";
 
 const turns: Turn[] = ["caller", "agent", "caller"].map((speaker) => ({
   speaker: speaker === "caller" ? "caller" : "agent", text: "Example", interrupted: false,
@@ -22,4 +22,15 @@ test("stereo speech maps to the caller and agent including an interruption", () 
   bytes.fill(0, 44);
   assert.deepEqual(estimateCues(wav, turns), []);
   assert.deepEqual(estimateCues(new ArrayBuffer(3), turns), []);
+});
+
+test("adjacent caller turns cannot slip past the next answer", () => {
+  const spans = [38,44,49,64,68].map((start,i) => ({
+    start, end: start + [5,2,12,1,11][i], speaker: (i===2 || i===4 ? "agent" : "caller") as Turn["speaker"],
+  }));
+  const sequence = spans.map((s,i) => ({ speaker:s.speaker, text:"x".repeat([54,43,199,17,190][i]), interrupted:false }));
+  const cues = alignSpeech(spans, [...sequence, turns[0]]);
+  assert.deepEqual(cues.map(c=>c.index),[0,1,2,3,4]);
+  assert.equal(possiblyIncomplete([{...turns[0], text:"x".repeat(1000)}]),true);
+  assert.equal(possiblyIncomplete([{...turns[0], captured:true, partial:true}]),true);
 });

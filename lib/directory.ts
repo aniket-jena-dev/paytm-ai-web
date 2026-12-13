@@ -17,6 +17,18 @@ export const workspaceTime = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
 });
 
+// Return paths are always local. Only directory parameters survive detail navigation.
+export function listQuery(path: "calls" | "leads", params: Awaited<DirectoryProps["searchParams"]>) {
+  const keys = path === "calls" ? ["q", "page", "agent", "status", "kind"] :
+    ["q", "page", "sort", "stage", "product", "source", "voice", "batch", "campaign", "from", "to"];
+  const query = new URLSearchParams();
+  for (const key of keys) {
+    const value = params[key];
+    if (typeof value === "string" && value && value.length <= 160) query.set(key, value);
+  }
+  return query.size ? "?" + query : "";
+}
+
 export function durationLabel(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }

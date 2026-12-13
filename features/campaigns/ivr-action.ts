@@ -25,7 +25,10 @@ export async function testPersonalNumber(campaignId: string, confirm: boolean) {
       .from(calls).innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, calls.leadId)))
       .innerJoin(campaigns, and(eq(campaigns.id, campaignId), eq(campaigns.organizationId, organizationId)))
       .where(and(scope, eq(calls.kind, "phone_test"), eq(leads.phone, config.TWILIO_TEST_TO),
-        eq(campaigns.status, "preview_completed"), isNull(leads.deletedAt), eq(voiceEligibility(organizationId), "eligible"))).limit(1);
+        eq(campaigns.status, "preview_completed"),
+        sql`(${campaigns.startsAt} is null or ${campaigns.startsAt} <= clock_timestamp())
+          and (${campaigns.endsAt} is null or ${campaigns.endsAt} > clock_timestamp())`,
+        isNull(leads.deletedAt), eq(voiceEligibility(organizationId), "eligible"))).limit(1);
     if (!sample?.revision) return;
     const [row] = await tx.insert(calls).values({ organizationId, campaignId, leadId: sample.leadId, agentId: sample.agentId,
       kind: "ivr_test", direction: "outbound", status: "connecting", startedAt: new Date(), outcome: "Personal IVR test requested",
@@ -33,7 +36,7 @@ export async function testPersonalNumber(campaignId: string, confirm: boolean) {
       .returning({ id: calls.id });
     return { id: row.id, leadId: sample.leadId, revision: sample.revision };
   });
-  if (!reservation) return "Complete the dry run and simulate this contact first. Only one test is allowed per campaign.";
+  if (!reservation) return "Check the time window, completed dry run and contact simulation. Only one test is allowed per campaign.";
 
   const row = and(scope, eq(calls.id, reservation.id), eq(calls.status, "connecting"));
   const [eligible] = await db.select({ role: member.role }).from(leads)

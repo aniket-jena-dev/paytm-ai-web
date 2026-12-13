@@ -19,16 +19,21 @@ import { leadHistory, workspaceOwners } from "@/features/leads/activity";
 import { Timeline } from "@/features/leads/timeline";
 import { LeadEditor } from "@/features/leads/lead-editor";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ activity?: string }> };
+import { listQuery, type DirectoryProps } from "@/lib/directory";
+
+type Props = DirectoryProps & { params: Promise<{ id: string }> };
 
 async function LeadDetails({ params, searchParams }: Props) {
   const { id } = await params;
-  const [lead, access, { activity }] = await Promise.all([getLead(id), getAuthorizedWorkspace("workspace:view"), searchParams]);
+  const [lead, access, query] = await Promise.all([getLead(id), getAuthorizedWorkspace("workspace:view"), searchParams]);
   if (!lead || !access) notFound();
+  const activity = typeof query.activity === "string" ? query.activity : "all";
+  const page = Math.min(10000, Math.max(1, Math.trunc(Number(query.history) || 1)));
+  const back = listQuery("leads", query);
   const operator = canAccess(access.role, "leads:edit", access.policy);
   const artifacts = canAccess(access.role, "calls:artifacts", access.policy);
   const [members, history] = await Promise.all([
-    workspaceOwners(access.organizationId), leadHistory(access.organizationId, lead, artifacts),
+    workspaceOwners(access.organizationId), leadHistory(access.organizationId, lead, artifacts, activity, page),
   ]);
   const owner = members.find(m => m.id === lead.assignedUserId);
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ");
@@ -49,7 +54,7 @@ async function LeadDetails({ params, searchParams }: Props) {
     <>
 
         <Button asChild variant="outline" size="sm" className="mb-3">
-          <Link href="/leads"><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to leads</Link>
+          <Link href={"/leads" + back + "#lead-" + id}><ArrowLeft weight="bold" aria-hidden="true" data-icon="inline-start" /> Back to leads</Link>
         </Button>
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(17rem,30%)_minmax(0,1fr)]">
       <aside className="grid min-w-0 gap-4">
@@ -62,7 +67,7 @@ async function LeadDetails({ params, searchParams }: Props) {
           <LeadStage status={lead.status} />{lead.simulated && <Badge variant="outline">Sample lead</Badge>}
         </div>
         <p className="font-medium tabular-nums">{lead.phone ?? "No phone number"}</p>
-        {history[0]?.date && <p className="text-xs text-muted-foreground">Last activity · {workspaceTime.format(history[0].date)} IST</p>}
+        {page === 1 && activity === "all" && history[0]?.date && <p className="text-xs text-muted-foreground">Last activity · {workspaceTime.format(history[0].date)} IST</p>}
         </header>
         {operator && <LeadEditor key={lead.updatedAt.toISOString()} id={lead.id} status={lead.status} version={lead.updatedAt.toISOString()}
           substage={lead.substage} owner={owner?.id ?? ""} members={members} email={lead.email} />}
@@ -86,7 +91,7 @@ async function LeadDetails({ params, searchParams }: Props) {
           {run.simulation && <dd>{run.simulation}</dd>}
         </div>)}</dl></CardContent></Card>}
       </aside>
-      <Timeline id={lead.id} history={history} filter={activity} operator={operator} artifacts={artifacts}
+      <Timeline page={page} back={back} id={lead.id} history={history} filter={activity} operator={operator} artifacts={artifacts}
         canShare={canAccess(access.role, "calls:share", access.policy)} />
       </div>
     </>

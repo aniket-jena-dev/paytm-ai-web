@@ -34,4 +34,6 @@ Apply the dashboard migration and deploy the dashboard before enabling email. Th
 
 The worker Dockerfile can be deployed from the dashboard repository root with `gcloud run deploy pai-invite-email --source services/invite-email`, using the private worker's service account and the environment and secret mappings above. Deploying the dashboard does not deploy this image.
 
+For local smoke tests, set the same random 64-character lowercase hex `PAI_FIXTURE_TOKEN` on both processes. Use a loopback PostgreSQL database called `qa`, `pai_qa` or `pai_test` on an explicit port above 9999. Leave this token unset in production.
+
 Run `node --test services/invite-email/server.test.mjs` for worker tests. To verify redemption, run the dashboard locally with a disposable migrated PostgreSQL database and run `node scripts/invite-email-smoke.mjs` with the same `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, and `INVITE_EMAIL_CALLBACK_TOKEN`. These tests use synthetic recipients and send no emails.

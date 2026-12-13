@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import pg from "pg";
+import { verifyFixture } from "./fixture.mjs";
 
 const base = new URL(process.env.BETTER_AUTH_URL);
 const fake = new URL(process.env.VOICE_SERVICE_URL);
 const database = new URL(process.env.DATABASE_URL);
+await verifyFixture(base);
 for (const endpoint of [base, fake, database]) assert(["localhost", "127.0.0.1"].includes(endpoint.hostname));
 const token = process.env.VOICE_SERVICE_TOKEN;
 const secret = process.env.VOICE_WEBHOOK_SECRET;
@@ -87,7 +89,7 @@ const config = {
   language: "en-IN",
   stt: { provider: "deepgram", model: "test-model" },
   llm: { provider: "gemini", model: "test-model" },
-  tts: { provider: "test-tts", voice: "test-voice" },
+  tts: { provider: "cartesia", voice: "default" },
 };
 
 try {
@@ -105,18 +107,21 @@ try {
   assert(agentPage.includes("Paytm Money demat onboarding rehearsal"), "New agent editor should prefill the Paytm demo prompt");
   const meeraPage = await (await owner("/agents/new?template=meera", undefined, "GET")).text();
   assert(meeraPage.includes("Meera") && meeraPage.includes("Digital silver on Paytm"), "Meera has a separate campaign draft");
-  const { id } = await json(await owner(agentPath, { operation: "create", config: { ...config, firstMessage: "Legacy greeting" } }));
+  let { id, draftVersion } = await json(await owner(agentPath, { operation: "create", requestId: randomUUID(), config: { ...config, firstMessage: "Legacy greeting" } }));
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, language: "invalid_code" } })).status, 400);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, tts: { ...config.tts, apiKey: "credential" } } })).status, 400);
-  assert.equal((await other(testPath, { agentId: id })).status, 404);
-  assert.equal((await other(agentPath, { operation: "publish", agentId: id })).status, 404);
-  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 1);
-  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 1);
+  assert.equal((await other(testPath, { agentId: id, draftVersion })).status, 404);
+  assert.equal((await other(agentPath, { operation: "publish", agentId: id, draftVersion })).status, 404);
+  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id, draftVersion }))).version, 1);
+  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id, draftVersion }))).version, 1);
 
   const draft = { ...config, systemPrompt: "Updated draft. ".repeat(12_000).trim() };
-  await json(await owner(agentPath, { operation: "save", agentId: id, config: draft }));
-  assert.equal((await owner(testPath, { agentId: id, rehearsal: "unrecognised" })).status, 400);
-  const call = await json(await owner(testPath, { agentId: id, rehearsal: "digital_silver" }));
+  const stale = draftVersion;
+  ({ draftVersion } = await json(await owner(agentPath, { operation: "save", agentId: id, draftVersion, config: draft })));
+  assert.equal((await owner(agentPath, { operation: "publish", agentId: id, draftVersion: stale })).status, 409);
+  assert.equal((await owner(testPath, { agentId: id, draftVersion: stale })).status, 409);
+  assert.equal((await owner(testPath, { agentId: id, draftVersion, rehearsal: "unrecognised" })).status, 400);
+  const call = await json(await owner(testPath, { agentId: id, draftVersion, rehearsal: "digital_silver" }));
   const provision = provisioned.get(call.callId);
   assert.deepEqual(provision.agent, draft);
   assert.equal(provision.rehearsal, "digital_silver");
@@ -153,9 +158,9 @@ try {
   assert(!(await (await owner("/calls?kind=sample", undefined, "GET")).text()).includes("/calls/" + call.callId));
   assert((await (await owner("/agents?q=voice&status=draft", undefined, "GET")).text()).includes("/agents/" + id));
   assert(!(await (await owner("/agents?q=absent", undefined, "GET")).text()).includes("/agents/" + id));
-  assert.equal((await owner(testPath, { agentId: id, capture: true, transcriptOnly: true })).status, 400);
+  assert.equal((await owner(testPath, { agentId: id, draftVersion, capture: true, transcriptOnly: true })).status, 400);
   for (const options of [{}, { transcriptOnly: true }, { capture: true }]) {
-    const { callId } = await json(await owner(testPath, { agentId: id, ...options }));
+    const { callId } = await json(await owner(testPath, { agentId: id, draftVersion, ...options }));
     const transcript = [{ speaker: "agent", text: "Synthetic greeting", interrupted: false }];
     const recordingObjectKey = "browser-tests/" + callId + ".wav";
     const artifact = { ...eventFor(callId, "artifacts"), transcript, recordingObjectKey };
@@ -185,24 +190,36 @@ try {
   const { rows: [operator] } = await db.query("select id from \"user\" where email = $1", ["other-voice-" + suffix + "@example.test"]);
   await db.query("insert into member (organization_id, user_id, role) values ($1, $2, 'viewer')", [org.id, operator.id]);
   await json(await other("/api/auth/organization/set-active", { organizationId: org.id }));
-  assert.equal((await other(testPath, { agentId: id })).status, 403);
+  assert.equal((await other(testPath, { agentId: id, draftVersion })).status, 403);
   assert.equal((await other(agentPath, { operation: "create", config })).status, 403);
-  assert(!(await (await other("/calls", undefined, "GET")).text()).includes("/calls/" + call.callId));
+  const metadata = await (await other("/calls/" + call.callId, undefined, "GET")).text();
+  assert(metadata.includes("Your role can view call details only.") && !metadata.includes("Synthetic greeting"));
   assert(!(await (await other("/members", undefined, "GET")).text()).includes("Team members"));
   const viewers = await (await owner("/members?role=viewer", undefined, "GET")).text();
   assert(viewers.includes("other-voice-" + suffix + "@example.test"));
   const restricted = await (await other("/agents", undefined, "GET")).text();
   assert(restricted.includes("Agent management is restricted") && !restricted.includes("Voice smoke"));
 
-  const failureCall = await json(await owner(testPath, { agentId: id }));
+  const chunkCall = await json(await owner(testPath, { agentId: id, draftVersion, transcriptOnly: true }));
+  const part = n => ({ ...eventFor(chunkCall.callId, "artifacts"), part: n, parts: 2,
+    transcript: [{ speaker: "agent", text: "Hindi " + n, interrupted: true, captured: true, startMs: n*300, endMs: n*300+100 }] });
+  const second = part(1);
+  for (const event of [second, second, part(0)]) assert.equal((await sendEvent(provision.eventUrl, event)).status, 200);
+  const final = (await db.query("select transcript,extracted_data from calls where id=$1",[chunkCall.callId])).rows[0];
+  assert.deepEqual(final.transcript.map(t=>t.text), ["Hindi 0","Hindi 1"]);
+  assert(!final.extracted_data.pieces);
+  const failureCall = await json(await owner(testPath, { agentId: id, draftVersion }));
   assert.equal((await owner(testPath, { callId: failureCall.callId, reason: "connection_failed" }, "DELETE")).status, 204);
-  assert.equal((await db.query("select status from calls where id = $1", [failureCall.callId])).rows[0].status, "failed");
-  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id }))).version, 2);
+  assert.equal((await db.query("select status from calls where id = $1", [failureCall.callId])).rows[0].status, "ending");
+  const late = eventFor(failureCall.callId, "completed");
+  assert.equal((await sendEvent(provision.eventUrl, late)).status, 200);
+  assert.equal((await db.query("select status from calls where id = $1", [failureCall.callId])).rows[0].status, "completed");
+  assert.equal((await json(await owner(agentPath, { operation: "publish", agentId: id, draftVersion }))).version, 2);
   const revisions = await db.query("select configuration from agent_revisions where agent_id = $1 order by version", [id]);
   assert.deepEqual(revisions.rows.map(({ configuration }) => configuration.systemPrompt), [config.systemPrompt, draft.systemPrompt]);
 
-  await json(await owner(agentPath, { operation: "save", agentId: id, config: { ...draft, name: "Timeout fixture" } }));
-  assert.equal((await owner(testPath, { agentId: id })).status, 502);
+  ({ draftVersion } = await json(await owner(agentPath, { operation: "save", agentId: id, draftVersion, config: { ...draft, name: "Timeout fixture" } })));
+  assert.equal((await owner(testPath, { agentId: id, draftVersion })).status, 502);
   const { rows: [timeout] } = await db.query("select status from calls where agent_id = $1 and outcome = 'Voice session could not be started'", [id]);
   assert.equal(timeout.status, "failed");
   console.log("Voice smoke passed: drafts, revisions, provisioning, event authenticity and deduplication, timeout, and workspace access.");
