@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { getWorkspaceSection } from "@/lib/workspace-navigation";
 
-const overview = { label: "Overview", href: "/overview" };
+const workspace = { label: "Workspace", href: "/overview" };
 
 const routeLabels: Record<string, string> = {
   "/agents/new": "New agent",
@@ -29,14 +29,14 @@ export function getDashboardBreadcrumb(path: string) {
   const normalizedPath = path.replace(/\/+$/, "");
   const [, section, child, detail] = normalizedPath.split("/");
   if (!section || section === "overview") {
-    return { parents: [], current: overview.label, detail: false };
+    return { parents: [], current: "Overview", detail: false };
   }
 
   const destination = getWorkspaceSection(section);
-  if (!destination) return { parents: [overview], current: "Page not found", detail: false };
-  if (!child) return { parents: [overview], current: destination.label, detail: false };
+  if (!destination) return { parents: [workspace], current: "Page not found", detail: false };
+  if (!child) return { parents: [workspace], current: destination.label, detail: false };
 
-  const parents = [overview, { label: destination.label, href: "/" + section }];
+  const parents = [workspace, { label: destination.label, href: "/" + section }];
   if (section === "leads" && child === "import" && detail) {
     parents.push({ label: "Import contacts", href: "/leads/import" });
     return { parents, current: "Import details", detail: true };

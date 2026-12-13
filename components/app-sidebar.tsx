@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/ssr/CaretRight";
 import { WaveformIcon as Activity } from "@phosphor-icons/react/dist/ssr/Waveform";
 import { ChartBarIcon as BarChart3 } from "@phosphor-icons/react/dist/ssr/ChartBar";
 import { RobotIcon as Bot } from "@phosphor-icons/react/dist/ssr/Robot";
@@ -15,6 +17,7 @@ import { GearSixIcon as Settings } from "@phosphor-icons/react/dist/ssr/GearSix"
 import { UsersThreeIcon as Users } from "@phosphor-icons/react/dist/ssr/UsersThree";
 import { AddressBookIcon as AddressBook } from "@phosphor-icons/react/dist/ssr/AddressBook";
 import { visibleWorkspaceNavigation } from "@/lib/workspace-navigation";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
@@ -28,7 +31,10 @@ const icons = {
 
 export function AppSidebar({ role }: { role?: string }) {
   const [, section] = usePathname().split("/");
-  const { setOpenMobile, closeMobileForNavigation } = useSidebar();
+  const { state, isMobile, setOpenMobile, closeMobileForNavigation } = useSidebar();
+  const [groups, setGroups] = useState<Record<string, boolean>>({});
+  // The icon rail has no group headings, so all permitted destinations must stay reachable.
+  const iconOnly = !isMobile && state === "collapsed";
   function closeMobile(slug: string) {
     if (slug === section) setOpenMobile(false);
     else closeMobileForNavigation();
@@ -52,26 +58,37 @@ export function AppSidebar({ role }: { role?: string }) {
       <SidebarContent>
         <nav aria-label="Main navigation">
           {visibleWorkspaceNavigation(role).map(({ name, items }) => (
-            <SidebarGroup key={name}>
-              <SidebarGroupLabel>{name}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {items.map(({ label, slug }) => {
-                    const Icon = icons[slug];
-                    return (
-                      <SidebarMenuItem key={slug}>
-                        <SidebarMenuButton asChild isActive={section === slug} tooltip={label}>
-                          <Link href={"/" + slug} onNavigate={() => closeMobile(slug)} aria-label={label}
-                            aria-current={section === slug ? "page" : undefined}>
-                            <Icon weight="duotone" aria-hidden="true" /><span>{label}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+            <Collapsible key={name} asChild open={iconOnly || (groups[name] ?? true)}
+              onOpenChange={open => setGroups(previous => ({ ...previous, [name]: open }))}>
+              <SidebarGroup>
+                {!iconOnly && <SidebarGroupLabel asChild className="mobile-tap cursor-pointer justify-between hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                  <CollapsibleTrigger className="group/section">
+                    {name}
+                    <CaretRightIcon weight="bold" aria-hidden="true"
+                      className="motion-safe:transition-transform group-aria-expanded/section:rotate-90" />
+                  </CollapsibleTrigger>
+                </SidebarGroupLabel>}
+                <CollapsibleContent asChild>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {items.map(({ label, slug }) => {
+                        const Icon = icons[slug];
+                        return (
+                          <SidebarMenuItem key={slug}>
+                            <SidebarMenuButton asChild isActive={section === slug} tooltip={label}>
+                              <Link href={"/" + slug} onNavigate={() => closeMobile(slug)} aria-label={label}
+                                aria-current={section === slug ? "page" : undefined}>
+                                <Icon weight="duotone" aria-hidden="true" /><span>{label}</span>
+                              </Link>
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        );
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
           ))}
         </nav>
       </SidebarContent>
