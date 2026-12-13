@@ -8,6 +8,8 @@ The worker stores no database credentials. Its token is only accepted by the inv
 
 ## Test sender
 
+To diagnose production delivery, check dashboard logs for token exchange or CreateTask errors, then the private worker's POST status and provider rejection status. An anonymous browser GET on the Cloud Tasks collection calls ListTasks and returns 401. The dashboard uses authenticated CreateTask and needs only the enqueuer role. For a read-only queue check use an authorized operator account with `gcloud tasks list --queue=pai-workspace-invitations --location=asia-south1`. An empty queue can mean all tasks have already finished.
+
 Use `PAI <onboarding@resend.dev>` to test sending to the email address on the Resend account. Store a Resend sending key as a new version of `pai-invite-resend-api-key` in Secret Manager. Verify a domain before sending invitations to team members from an address on that domain.
 
 ## Separate deployment

@@ -37,8 +37,12 @@ async function queueAccessToken(audience: string | null) {
 export async function enqueueWorkspaceInviteEmail(id: string) {
   const config = emailQueue();
   if (!config) throw new Error("Invite email queue is unavailable");
-  const accessToken = await queueAccessToken(config.audience);
-  if (!accessToken) throw new Error("Invite email queue authentication failed");
+  const accessToken = await queueAccessToken(config.audience).catch(() => null);
+  if (!accessToken) {
+    // Never log token exchange exceptions. They may include the subject token.
+    console.error("Invitation queue authentication failed", config.audience ? "Vercel OIDC" : "local ADC");
+    throw new Error("Invite email queue authentication failed");
+  }
 
   const response = await fetch(`https://cloudtasks.googleapis.com/v2/${config.queue}/tasks`, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
@@ -52,7 +56,13 @@ export async function enqueueWorkspaceInviteEmail(id: string) {
         body: Buffer.from(JSON.stringify({ deliveryId: id })).toString("base64"),
       },
     } }),
+  }).catch(() => {
+    console.error("Invitation CreateTask request failed before receiving a response");
+    throw new Error("Invite email enqueue failed");
   });
-  if (!response.ok && response.status !== 409) throw new Error("Invite email enqueue failed");
   await response.body?.cancel();
+  if (!response.ok && response.status !== 409) {
+    console.error("Invitation CreateTask rejected", response.status);
+    throw new Error("Invite email enqueue failed");
+  }
 }
