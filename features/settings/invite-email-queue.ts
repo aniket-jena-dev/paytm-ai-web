@@ -60,9 +60,14 @@ export async function enqueueWorkspaceInviteEmail(id: string) {
     console.error("Invitation CreateTask request failed before receiving a response");
     throw new Error("Invite email enqueue failed");
   });
-  await response.body?.cancel();
   if (!response.ok && response.status !== 409) {
-    console.error("Invitation CreateTask rejected", response.status);
+    // The response can include project and principal identifiers. Keep only
+    // known permission names and machine-readable Google error codes.
+    const error = await response.text().catch(() => "");
+    const permission = error.match(/\b(?:iam\.serviceAccounts\.actAs|cloudtasks\.tasks\.create|serviceusage\.services\.use|cloudtasks\.tasks\.fullView)\b/)?.[0];
+    const reason = error.match(/"reason"\s*:\s*"([A-Z_]{1,64})"/)?.[1];
+    console.error("Invitation CreateTask rejected", response.status, permission ?? "unknown permission", reason ?? "unknown reason");
     throw new Error("Invite email enqueue failed");
   }
+  await response.body?.cancel();
 }
