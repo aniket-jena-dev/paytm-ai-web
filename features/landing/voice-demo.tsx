@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise";
@@ -21,13 +20,12 @@ const clock = (seconds: number) => "0:" + String(Math.floor(seconds)).padStart(2
 
 function Meera({ playing }: { playing: boolean }) {
   const [hover, setHover] = useState(false);
-  const reduced = useReducedMotion();
   return <div className="pai-art" data-playing={playing} aria-hidden
     onPointerEnter={event => setHover(event.pointerType === "mouse")} onPointerLeave={() => setHover(false)}>
     <Waves />
     <div className="pai-sphere">
       <div className="pai-silk" />
-      {!reduced && (hover || playing) &&
+      {(hover || playing) &&
         <Orb colors={["#ff498a", "#9c7aff", "#e73274"]} intro={false} speed={playing ? 1.2 : .36}
           size={.99} wobble={1.65} bleed={2.4} dpr={1.25} glow={1.35} hoverIntensity={.35} clickPulse={false} />}
       <div className="pai-signal">{[14,30,51,31,71,46,23,40,16].map((h,i) =>
@@ -106,7 +104,7 @@ export function VoiceDemo() {
         </div>
         <CollapsibleContent>
           <AnimatedList>{turns.map((turn,i) =>
-            <TranscriptItem key={turn.at} active={i===current && !ended}>
+            <TranscriptItem key={turn.at} index={i} active={i===current && !ended}>
               <button onClick={() => seek(turn.at)}><b>{clock(turn.at)} · {turn.speaker}</b><span lang={turn.lang}>{turn.text}</span></button>
             </TranscriptItem>
           )}</AnimatedList>

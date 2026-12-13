@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { AddressBookIcon } from "@phosphor-icons/react/dist/ssr/AddressBook";
@@ -9,8 +9,9 @@ import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
 import { PhoneCallIcon } from "@phosphor-icons/react/dist/ssr/PhoneCall";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ClockCounterClockwise";
 import { Button } from "@/components/ui/button";
-import CountUp from "@/components/CountUp";
 import { duration, turns } from "./sample.json";
+
+const CountUp = lazy(() => import("@/components/CountUp"));
 
 const steps = [
   { name:"Import leads", icon:AddressBookIcon, title:"Start with a clean contact list.",
@@ -66,7 +67,13 @@ export function ProductTour() {
         <div className="pai-stack">
           <div className="pai-preview">
             <div><step.icon aria-hidden className="size-5" />{step.screen}<small>Sample data</small></div>
-            <strong><CountUp value={counts[index]} /><span className="sr-only">{counts[index]}</span> {step.label}</strong>
+            <strong>
+              <span aria-hidden>
+                {index === 0 ? counts[0] :
+                  <Suspense fallback={counts[index]}><CountUp value={counts[index]} /></Suspense>}
+              </span>
+              <span className="sr-only">{counts[index]}</span> {step.label}
+            </strong>
             <ol key={step.name} data-transcript={index === 3}>{step.rows.map(([name,detail,status],i) =>
               <li key={i}><b>{name}</b><span>{detail}</span><span>{status}</span></li>)}</ol>
           </div>

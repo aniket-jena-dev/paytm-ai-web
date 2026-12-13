@@ -135,7 +135,8 @@
 @media (prefers-reduced-motion:no-preference) {
   .pai-silk {animation:pai-drift 6s ease-in-out infinite alternate}
   .pai-blur-text {animation:pai-blur .56s ease-out backwards}
-  .pai-preview ol {animation:pai-rise .35s ease-out backwards}
+  .pai-preview ol,.pai-transcript li {animation:pai-rise .35s ease-out backwards}
+  .pai-rotator span {animation:pai-roll .3s ease-out}
   .pai-shiny {background:linear-gradient(110deg,transparent 40%,#ff639228,transparent 60%) 100% 0 / 280% 100%;animation:pai-shine 1.7s ease-out .55s}
   .pai-art[data-playing=true] .pai-signal i {animation:pai-speak .5s ease-in-out infinite alternate}
   .pai-art[data-playing=true] .pai-waves {animation:pai-wave 3s ease-in-out infinite alternate}
@@ -143,6 +144,7 @@
 }
 @keyframes pai-shine {to {background-position:0 0}}
 @keyframes pai-drift {to {transform:rotate(9deg) scale(1.015)}}
+@keyframes pai-roll {from {opacity:0;transform:translateY(100%)}}
 @keyframes pai-blur {from {opacity:.6;filter:blur(5px);transform:translateY(7px)}}
 @keyframes pai-rise {from {opacity:.4;transform:translateY(8px) scale(.99)}}
 @keyframes pai-speak {from {transform:scaleY(.55)} to {transform:scaleY(1.3)}}

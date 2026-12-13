@@ -305,6 +305,7 @@ const Orb = ({
   useEffect(() => { settingsRef.current = settings; });
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const container = containerRef.current;
     const canvas = canvasRef.current;
     const gl = canvas?.getContext('webgl2', {

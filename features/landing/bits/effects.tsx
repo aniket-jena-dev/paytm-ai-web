@@ -3,23 +3,13 @@
 // Focused adaptations of the React Bits TS-TW registry. Motion is driven by
 // the media clock and user selection, with CSS handling static first paint.
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
 
 export function BlurText({ lines }: { lines: ReactNode[] }) {
   return lines.map((line, index) => <span key={index} className="pai-blur-text" style={{ animationDelay: index * 70 + "ms" }}>{line}</span>);
 }
 
 export function RotatingText({ text }: { text: string }) {
-  return <span className="pai-rotator">
-    <MotionConfig reducedMotion="user">
-      <AnimatePresence initial={false} mode="wait">
-        <motion.span key={text} initial={{y:"100%",opacity:0}} animate={{y:0,opacity:1}}
-          exit={{y:"-120%",opacity:0}} transition={{type:"spring",damping:25,stiffness:300}}>
-          {text}
-        </motion.span>
-      </AnimatePresence>
-    </MotionConfig>
-  </span>;
+  return <span className="pai-rotator"><span key={text}>{text}</span></span>;
 }
 
 export function ShinyText({ children }: { children: ReactNode }) {
@@ -27,14 +17,13 @@ export function ShinyText({ children }: { children: ReactNode }) {
 }
 
 export function AnimatedList({ children }: { children: ReactNode }) {
-  return <motion.ol className="pai-transcript" initial="hidden" animate="visible"
-    variants={{visible:{transition:{staggerChildren:.045}}}}>{children}</motion.ol>;
+  return <ol className="pai-transcript">{children}</ol>;
 }
 
-export function TranscriptItem({ children, active }: { children: ReactNode; active: boolean }) {
-  return <motion.li aria-current={active} variants={{hidden:{opacity:0},visible:{opacity:1}}}>
+export function TranscriptItem({ children, active, index }: { children: ReactNode; active: boolean; index: number }) {
+  return <li aria-current={active} style={{animationDelay:index * 45 + "ms"}}>
     {children}
-  </motion.li>;
+  </li>;
 }
 
 // Layered Waves paths share a single transform instead of repainting a canvas.
