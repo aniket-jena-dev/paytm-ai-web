@@ -8,7 +8,7 @@ import { SunIcon } from "@phosphor-icons/react/dist/ssr/Sun";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-const links = [["Product", "#product"], ["How it works", "#how-it-works"], ["Voice demo", "#voice-demo"], ["FAQ", "#faq"]];
+const links = [["Product", "#how-it-works"], ["Voice demo", "#voice-demo"], ["Use cases", "#use-cases"], ["Security", "#security"], ["FAQ", "#faq"]];
 
 export function Brand() {
   return <a href="#top" className="pai-brand" aria-label="PAI home">
@@ -21,7 +21,7 @@ export function Brand() {
 export function Navigation({ children }: { children: React.ReactNode }) {
   const { setTheme, resolvedTheme } = useTheme();
   const destination = useRef<string | null>(null);
-  return <header className="pai-wrap pai-nav">
+  return <header className="pai-mast"><div className="pai-wrap pai-nav">
     <Brand />
     <nav aria-label="Main">{links.map(([text, href]) => <a key={href} href={href}>{text}</a>)}</nav>
     <div className="pai-actions">
@@ -50,5 +50,5 @@ export function Navigation({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
     </div>
-  </header>;
+  </div></header>;
 }

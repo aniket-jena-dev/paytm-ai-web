@@ -8,15 +8,17 @@ import { auth } from "@/lib/auth";
 import { Brand, Navigation } from "@/features/landing/navigation";
 import { VoiceDemo } from "@/features/landing/voice-demo";
 import { ProductTour } from "@/features/landing/product-tour";
-import { Capabilities, Questions } from "@/features/landing/sections";
+import { Providers, UseCases, Security, Questions } from "@/features/landing/sections";
+import { Conversation } from "@/features/landing/conversation";
+import { ScrollMotion } from "@/features/landing/scroll-motion";
 import "@fontsource-variable/dm-sans";
 import "@/features/landing/landing.css";
 
-const title = "PAI — Financial conversations that speak your language";
-const description = "Hear Meera switch between English and Hinglish, then explore how PAI brings leads, voice agents and call reviews into one workspace.";
+const title = "PAI | Bilingual voice AI for financial teams";
+const description = "Build and test English and Hinglish voice agents, prepare campaign audiences and review calls with your team. Hear a sample conversation with Meera.";
 export const metadata: Metadata = {
   title, description,
-  openGraph: { title, description, images: ["/pai-preview.jpg"] },
+  openGraph: { title, description, images: [{ url: "/pai-preview.jpg", width: 1200, height: 630, alt: "PAI voice agent demo in English and Hinglish" }] },
   metadataBase: new URL("https://paytm-ai-web.vercel.app"),
 };
 
@@ -53,23 +55,30 @@ function Entry({ footer = false }) {
 
 export default function Home() {
   return <div className="landing" id="top">
+    <ScrollMotion />
     <Navigation><Entry /></Navigation>
     <main>
       <VoiceDemo />
+      <Providers />
       <ProductTour />
-      <Capabilities />
+      <Conversation />
+      <UseCases />
+      <Security />
       <Questions />
       <section className="pai-start">
-        <h2>Meet your next customer in their language.</h2>
+        <h2>Give your team a voice.</h2>
         <Entry footer />
       </section>
     </main>
     <footer className="pai-wrap">
-      <Brand />
-      <p>Built by Air poker · Independent hackathon prototype</p>
-      <a href="/pai-pitch.pdf">Pitch deck</a>
-      <a href="https://github.com/aniket-jena-dev/paytm-ai-web">Web on GitHub</a>
-      <a href="https://github.com/aniket-jena-dev/paytm-ai-voice-agent-service">Voice on GitHub</a>
+      <div className="pai-footer-intro"><Brand /><p>Bilingual voice AI for financial teams.</p></div>
+      <div><strong>Product</strong><a href="#voice-demo">Voice demo</a><a href="#how-it-works">Product tour</a><a href="#product">Call walkthrough</a><a href="#use-cases">Use cases</a></div>
+      <div><strong>Workspace</strong><Link prefetch={false} href="/login">Sign in</Link><Link prefetch={false} href="/register">Get started</Link><a href="#security">Security</a></div>
+      <div><strong>Resources</strong><a href="#faq">FAQs</a>
+        <a href="https://github.com/aniket-jena-dev/paytm-ai-web">Web on GitHub</a>
+        <a href="https://github.com/aniket-jena-dev/paytm-ai-voice-agent-service">Voice on GitHub</a>
+      </div>
+      <div className="pai-footer-base"><p>© 2026 Air poker</p><a href="#top">Back to top ↑</a></div>
     </footer>
   </div>;
 }

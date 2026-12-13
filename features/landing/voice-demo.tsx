@@ -1,38 +1,21 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { VoiceSculpture } from "./voice-sculpture";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { PlayIcon } from "@phosphor-icons/react/dist/ssr/Play";
 import { PauseIcon } from "@phosphor-icons/react/dist/ssr/Pause";
-import { WaveformIcon } from "@phosphor-icons/react/dist/ssr/Waveform";
+import { HeadphonesIcon } from "@phosphor-icons/react/dist/ssr/Headphones";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { AnimatedList, BlurText, RotatingText, ShinyText, TranscriptItem, Waves } from "./bits/effects";
+import { AnimatedList, BlurText, RotatingText, ShinyText, TranscriptItem } from "./bits/effects";
 import GradualBlur from "./bits/GradualBlur";
 import { duration, wave, turns } from "./sample.json";
 
-const Orb = dynamic(() => import("./bits/Orb"), { ssr: false });
 const clock = (seconds: number) => "0:" + String(Math.floor(seconds)).padStart(2, "0");
-
-function Meera({ playing }: { playing: boolean }) {
-  const [hover, setHover] = useState(false);
-  return <div className="pai-art" data-playing={playing} aria-hidden
-    onPointerEnter={event => setHover(event.pointerType === "mouse")} onPointerLeave={() => setHover(false)}>
-    <Waves />
-    <div className="pai-sphere">
-      <div className="pai-silk" />
-      {(hover || playing) &&
-        <Orb colors={["#ff498a", "#9c7aff", "#e73274"]} intro={false} speed={playing ? 1.2 : .36}
-          size={.99} wobble={1.65} bleed={2.4} dpr={1.25} glow={1.35} hoverIntensity={.35} clickPulse={false} />}
-      <div className="pai-signal">{[14,30,51,31,71,46,23,40,16].map((h,i) =>
-        <i key={i} style={{height:h+"%", animationDelay: -i*.17+"s"}} />)}</div>
-    </div>
-  </div>;
-}
 
 export function VoiceDemo() {
   const audio = useRef<HTMLAudioElement>(null);
@@ -45,6 +28,11 @@ export function VoiceDemo() {
   const line = turns[Math.max(0,current)];
   const Icon = playing ? PauseIcon : ended ? ArrowCounterClockwiseIcon : PlayIcon;
   const action = playing ? "Pause" : ended ? "Replay" : "Play";
+
+  useEffect(() => {
+    const element = audio.current;
+    return () => element?.pause();
+  }, []);
 
   function seek(seconds: number) {
     if (!audio.current) return;
@@ -66,21 +54,21 @@ export function VoiceDemo() {
 
   return <section className="pai-wrap pai-hero" aria-labelledby="headline">
     <div className="pai-copy">
-      <div className="pai-eyebrow"><WaveformIcon weight="bold" className="size-5" aria-hidden /><ShinyText>AI voice agents for finance</ShinyText></div>
-      <h1 id="headline"><BlurText lines={["Financial ", "conversations that ", <>speak <em>your language.</em></>]} /></h1>
-      <p>PAI helps teams turn customer questions into meaningful conversations, from the first enquiry to onboarding.</p>
+      <div className="pai-eyebrow"><HeadphonesIcon weight="duotone" aria-hidden /><ShinyText>English &amp; Hinglish</ShinyText></div>
+      <h1 id="headline"><BlurText lines={["Voice AI for ", "financial teams."]} /></h1>
+      <p>Build voice agents that switch languages mid-call. Test them in your browser, review recordings and plan follow-ups with your team.</p>
       <div className="pai-buttons">
         <Button className="pai-cta" onClick={() => {
           toggle();
           if (!playing && window.matchMedia("(max-width: 800px)").matches) document.getElementById("voice-demo")?.scrollIntoView({block:"start"});
-        }}><Icon weight="fill" aria-hidden />{action} Meera’s demo</Button>
-        <Button className="pai-cta" asChild variant="outline"><a href="#how-it-works">Explore the platform <ArrowRightIcon aria-hidden weight="bold" /></a></Button>
+        }}><Icon weight="fill" aria-hidden />{action} voice demo</Button>
+        <Button className="pai-cta" asChild variant="outline"><a href="#how-it-works">How it works <ArrowRightIcon aria-hidden weight="bold" /></a></Button>
       </div>
     </div>
     <div className="pai-demo" id="voice-demo" role="region" aria-label="Meera voice demo" tabIndex={-1}>
-      <Meera playing={playing} />
+      <VoiceSculpture audio={audio} />
       <Collapsible className="pai-player" open={expanded} onOpenChange={setExpanded}>
-        <audio ref={audio} src="/meera-demo.mp3" preload="none" onPlay={() => setPlaying(true)}
+        <audio ref={audio} id="meera-sample" src="/meera-demo.mp3" preload="none" onPlay={() => { setFailed(false); setPlaying(true); }}
           onPause={() => setPlaying(false)}
           onTimeUpdate={({currentTarget: media}) => setTime(media.ended ? duration : Math.min(duration,media.currentTime))}
           onEnded={() => { setTime(duration); setPlaying(false); }} onError={() => {setFailed(true); setPlaying(false);}} />
@@ -99,7 +87,7 @@ export function VoiceDemo() {
         {failed ? <p role="alert">Audio unavailable. Try again or read the transcript.</p> :
           (playing || time > 0 && !ended) && !expanded && <p lang={line.lang}><strong>{line.speaker}</strong> {line.text}</p>}
         <div className="pai-player-foot">
-          <span>Synthetic sample</span>
+          <span>Synthetic voice sample</span>
           <CollapsibleTrigger asChild><Button variant="ghost" size="sm">Transcript <CaretDownIcon aria-hidden /></Button></CollapsibleTrigger>
         </div>
         <CollapsibleContent>
