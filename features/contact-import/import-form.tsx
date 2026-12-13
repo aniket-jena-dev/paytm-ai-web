@@ -261,7 +261,7 @@ export function ContactImportForm({ countries }: { countries: { code: string; la
               <p className="mb-2 text-sm text-muted-foreground">Keep selected columns on the lead profile. Remove any sensitive data before uploading.</p>
               <div className="flex flex-wrap gap-3">{extraColumns(inspection.headers, mapping).map(({ index, label, privateField }) =>
                 <Field orientation="horizontal" key={index} data-disabled={privateField || !!busy}
-                  className="w-fit max-w-full rounded-xl border px-3 has-[[data-state=checked]]:border-control has-[[data-state=checked]]:bg-secondary">
+                  className="w-fit max-w-full rounded-xl border px-3 has-[[data-state=checked]]:border-ring has-[[data-state=checked]]:bg-accent">
                   <Checkbox id={"extra-" + index} disabled={privateField || !!busy} checked={!privateField && !ignored.includes(index)} onCheckedChange={(checked) => {
                     setIgnored(checked === true ? ignored.filter((item) => item !== index) : [...ignored, index]);
                     setPreview(undefined); setReceipt(undefined);

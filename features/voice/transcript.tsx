@@ -33,13 +33,13 @@ export function Transcript({ src, turns, agent, seconds }: {
     <ol className="divide-y">{turns.map((turn, index) => {
       const start = cues?.find(cue => cue.index === index)?.start;
       const current = cues?.some(cue => cue.index === index && now >= cue.start && now < cue.end);
-      const text = <><span className="flex flex-wrap items-center gap-2 font-medium text-secondary-foreground">
+      const text = <><span className="flex flex-wrap items-center gap-2 font-medium text-secondary-foreground group-aria-[current=time]:text-accent-foreground">
         {turn.speaker === "agent" ? agent : "Caller"}{turn.interrupted && " (interrupted)"}
         {start !== undefined && <span className="text-xs tabular-nums">{timestamp(start)}</span>}
         {current && state.playing && <span className="sr-only">Speaking</span>}</span>
         <span className="leading-relaxed">{turn.text}</span></>;
       const style = "grid w-full gap-1 rounded-lg p-3 text-left [overflow-wrap:anywhere] @lg/transcript:grid-cols-[9rem_1fr]";
-      return <li key={index} className="@container/transcript" aria-current={current ? "time" : undefined}>
+      return <li key={index} className="group @container/transcript" aria-current={current ? "time" : undefined}>
         {src && start !== undefined ? <Button type="button" variant={current ? "secondary" : "ghost"}
           onClick={() => state.toggle({ src, path, label: agent, seconds }, start)}
           className={style + " h-auto items-start justify-stretch whitespace-normal font-normal" + (current ? " ring-1 ring-inset ring-ring" : "")}>{text}</Button>
