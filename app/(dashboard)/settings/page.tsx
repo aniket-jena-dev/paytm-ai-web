@@ -65,7 +65,7 @@ async function SettingsContent() {
             organizationId={access.organizationId} initial={access.policy} />
         </CardContent>
       </Card>}
-      <Card>
+      {access.role === "owner" && <Card>
         <CardHeader>
           <CardTitle><h2>Role permissions</h2></CardTitle>
           <CardDescription>Only owners can change workspace controls or manage other owners and admins.</CardDescription>
@@ -101,7 +101,7 @@ async function SettingsContent() {
             </TableBody>
           </Table>
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   );
 }
