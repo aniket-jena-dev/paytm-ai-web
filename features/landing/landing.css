@@ -53,15 +53,6 @@
 .pai-buttons .pai-cta[data-variant=outline] {border-color:var(--border);background:var(--p-base)}
 .pai-buttons .pai-cta[data-variant=outline]:hover {background:var(--p-tint);border-color:var(--pink)}
 .pai-demo {position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
-.pai-art {position:relative;width:105%;aspect-ratio:1.47;display:grid;place-items:center;isolation:isolate}
-.pai-art:before {content:"";position:absolute;inset:-32% -26%;pointer-events:none;z-index:-1;
-  background:radial-gradient(ellipse at 38% 52%,#ff8daa36,transparent 47%),radial-gradient(ellipse at 64% 48%,#94bfff40,transparent 48%)}
-.pai-art:after {position:absolute;content:"";inset:87% 16% 4%;background:linear-gradient(90deg,#ed437458,#b038a174,#508fff65);filter:blur(18px);border-radius:100%;z-index:-1}
-.pai-waves {position:absolute;left:-12%;top:51%;width:137%;transform:translateY(-50%) rotate(-9deg);opacity:.55;z-index:-1}
-.pai-art canvas {display:block;position:absolute;width:100%;height:100%;inset:0}
-.pai-art canvas[data-ready]+.pai-fins {display:none}
-.pai-fins {width:91%;height:96%;display:flex;align-items:center;justify-content:center;gap:1.4%;transform:perspective(700px) rotateZ(-9deg) rotateY(-14deg);pointer-events:none}
-.pai-fins i {width:6%;border-radius:50% / min(32%,22px);background:linear-gradient(100deg,#fffd,transparent 23%,#ffffffb0 45%,transparent 70%),linear-gradient(0deg,currentColor,#fff6,currentColor),currentColor;box-shadow:inset -3px -8px 6px #60058436,inset 2px 3px 3px white,3px 0 currentColor}
 .pai-player {position:relative;background:color-mix(in srgb,var(--card) 96%,transparent);border:1px solid var(--border);padding:18px 22px 11px;width:min(91%,450px);border-radius:22px;box-shadow:var(--p-shadow);font-size:13px;color:var(--p-text);margin-top:-5px}
 .pai-player-label {gap:9px}
 .pai-player-label strong {font-size:17px;color:var(--p-ink);letter-spacing:-.035em}
@@ -196,7 +187,7 @@
 @media(min-width:970px) and (max-height:720px) {
   .pai-hero {padding-top:8px;padding-bottom:52px}
   .pai-copy {padding-top:5vw}
-  .pai-art {width:min(100%,78vh)}
+  .pai-demo .pai-art {width:min(100%,78vh)}
   .pai-player {margin-top:2px}
 }
 @media(max-width:1120px) {
@@ -233,7 +224,7 @@
   .pai-buttons {justify-content:center}
   .pai-buttons .pai-cta {padding-inline:18px}
   .pai-demo {margin-top:24px;max-width:460px}
-  .pai-art {width:98%;left:0}
+  .pai-demo .pai-art {width:98%;left:0}
   .pai-faq,.pai-security>.pai-wrap,.pai-conversation>.pai-wrap {grid-template-columns:1fr;gap:32px}
   .pai-chapter {padding-bottom:48px}
   .pai-conversation ol {margin-left:8px}

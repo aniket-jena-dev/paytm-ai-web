@@ -1,0 +1,9 @@
+.pai-art {position:relative;width:105%;aspect-ratio:1.47;display:grid;place-items:center;isolation:isolate}
+.pai-art:before {content:"";position:absolute;inset:-32% -26%;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse at 38% 52%,#ff8daa36,transparent 47%),radial-gradient(ellipse at 64% 48%,#94bfff40,transparent 48%)}
+.pai-art:after {position:absolute;content:"";inset:87% 16% 4%;background:linear-gradient(90deg,#ed437458,#b038a174,#508fff65);filter:blur(18px);border-radius:100%;z-index:-1}
+.pai-waves {position:absolute;left:-12%;top:51%;width:137%;transform:translateY(-50%) rotate(-9deg);opacity:.55;z-index:-1}
+.pai-art canvas {display:block;position:absolute;width:100%;height:100%;inset:0}
+.pai-art canvas[data-ready]+.pai-fins {display:none}
+.pai-fins {width:91%;height:96%;display:flex;align-items:center;justify-content:center;gap:1.4%;transform:perspective(700px) rotateZ(-9deg) rotateY(-14deg);pointer-events:none}
+.pai-fins i {width:6%;border-radius:50% / min(32%,22px);background:linear-gradient(100deg,#fffd,transparent 23%,#ffffffb0 45%,transparent 70%),linear-gradient(0deg,currentColor,#fff6,currentColor),currentColor;box-shadow:inset -3px -8px 6px #60058436,inset 2px 3px 3px white,3px 0 currentColor}

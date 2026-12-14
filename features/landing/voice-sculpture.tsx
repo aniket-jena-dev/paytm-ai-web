@@ -4,17 +4,17 @@ import { useEffect, useRef, type RefObject } from "react";
 import { duration, wave } from "./sample.json";
 import { Waves } from "./bits/effects";
 import { createInstrument, levels } from "./instrument";
+import "./voice-sculpture.css";
 
-export function VoiceSculpture({ audio }: { audio: RefObject<HTMLAudioElement | null> }) {
+export function VoiceSculpture({ audio }: { audio?: RefObject<HTMLAudioElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const surface = canvas.current;
-    const media = audio.current;
-    if (!surface || !media || !("IntersectionObserver" in window) || !("ResizeObserver" in window)) return;
+    const media = audio?.current;
+    if (!surface || !("IntersectionObserver" in window) || !("ResizeObserver" in window)) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let instrument = createInstrument(surface);
-    if (!instrument) return;
+    let instrument: ReturnType<typeof createInstrument> | undefined;
 
     let visible = false;
     let frame = 0;
@@ -26,9 +26,9 @@ export function VoiceSculpture({ audio }: { audio: RefObject<HTMLAudioElement | 
 
     function draw(now: number) {
       frame = 0;
-      if (!instrument || !media || !surface || !visible || document.hidden) return;
+      if (!instrument || !surface || !visible || document.hidden) return;
       const motion = !reduced.matches;
-      const playing = motion && !media.paused;
+      const playing = motion && media?.paused === false;
       const elapsed = (now - started) / 1000;
       const delta = Math.min(64, now - prev);
       if (delta < 1000 / 45 && motion) {
@@ -44,7 +44,8 @@ export function VoiceSculpture({ audio }: { audio: RefObject<HTMLAudioElement | 
 
       // Use the same sampled envelope as the seek control. Playback never
       // depends on WebGL, an AudioContext or microphone permission.
-      const cursor = (media.currentTime / duration) * (wave.length - 1);
+      const time = media?.currentTime ?? 0;
+      const cursor = (time / duration) * (wave.length - 1);
       const level = wave[Math.floor(cursor)] ?? 0;
       const power = (level + ((wave[Math.ceil(cursor)] ?? level) - level) * (cursor % 1)) / 100;
       const drift = Math.max(0, 1 - elapsed / 4.5);
@@ -52,7 +53,7 @@ export function VoiceSculpture({ audio }: { audio: RefObject<HTMLAudioElement | 
         motion ? x + Math.sin(elapsed * 2) * drift * 0.6 : 0,
         motion ? y + lift : 0,
         motion ? active * power : 0,
-        media.currentTime
+        time
       );
       surface.dataset.ready = "true";
       if (motion && (playing || drift > 0 || active > 0.005 ||
@@ -90,10 +91,14 @@ export function VoiceSculpture({ audio }: { audio: RefObject<HTMLAudioElement | 
     resize.observe(surface);
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      if (visible && instrument === undefined) {
+        instrument = createInstrument(surface);
+        started = performance.now();
+      }
       if (visible) { scroll(); wake(); }
     });
     observer.observe(surface);
-    media.addEventListener("play", wake);
+    media?.addEventListener("play", wake);
     surface.addEventListener("pointermove", point);
     surface.addEventListener("pointerleave", reset);
     surface.addEventListener("webglcontextlost", lost);
@@ -105,7 +110,7 @@ export function VoiceSculpture({ audio }: { audio: RefObject<HTMLAudioElement | 
       cancelAnimationFrame(frame);
       observer.disconnect();
       resize.disconnect();
-      media.removeEventListener("play", wake);
+      media?.removeEventListener("play", wake);
       surface.removeEventListener("pointermove", point);
       surface.removeEventListener("pointerleave", reset);
       surface.removeEventListener("webglcontextlost", lost);

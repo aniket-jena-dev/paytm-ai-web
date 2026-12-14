@@ -1,0 +1,163 @@
+.pai-auth {
+  --auth-paper: var(--card);
+  --auth-muted: var(--muted-foreground);
+  --auth-ink: #18171d;
+  --auth-padding: clamp(24px, 4vw, 76px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100svh;
+  background: var(--auth-paper);
+  color: var(--auth-ink);
+  font: 16px/1.5 "DM Sans Variable", system-ui, sans-serif;
+}
+
+[data-theme="dark"] .pai-auth {
+  --auth-paper: var(--background);
+  --auth-ink: var(--foreground);
+}
+
+.pai-auth :is(a,button) {cursor:pointer}
+.pai-auth button:disabled {cursor:wait}
+.pai-auth a:focus-visible {outline:3px solid var(--ring);outline-offset:4px;border-radius:4px}
+.pai-auth-panel {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  padding: clamp(22px, 4vh, 52px) var(--auth-padding);
+}
+.pai-auth-panel header {display:flex;align-items:center;justify-content:space-between}
+.pai-auth .pai-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 840;
+  letter-spacing: -.07em;
+}
+.pai-auth-panel header button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--auth-muted);
+}
+.pai-auth-content {
+  place-self: center;
+  width: min(100%, 408px);
+  padding-block: 56px 96px;
+}
+.pai-auth-content h1 {
+  font-size: clamp(36px, 3.15vw, 44px);
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -.06em;
+  text-wrap: balance;
+}
+.pai-auth-content p {color:var(--auth-muted);letter-spacing:-.014em}
+.pai-auth-content h1 + p {margin-top:10px}
+.pai-auth-content form {margin-top:34px}
+.pai-auth-content [data-slot=field-group] {gap:21px}
+.pai-auth-content [data-slot=field] {gap:8px}
+.pai-auth-content [data-slot=field-label] {font-size:15px;font-weight:590;letter-spacing:-.018em}
+.pai-auth-content [data-slot=input-group] {
+  height: 50px;
+  border-radius: 13px;
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--control) 32%, var(--border));
+}
+.pai-auth-content [data-slot=input-group]:hover {border-color:var(--control)}
+.pai-auth-content [data-slot=input-group]:focus-within {border-color:var(--ring)}
+.pai-auth-content [data-invalid=true] [data-slot=input-group] {border-color:var(--destructive)}
+.pai-auth-content [data-slot=input-group-control] {font-size:16px;height:100%;padding-inline:10px 14px}
+.pai-auth-content [data-slot=input-group-control]::placeholder {font-size:15px;color:var(--auth-muted)}
+.pai-auth-content [data-align=inline-start] {padding-left:15px}
+.pai-auth-content [data-align=inline-end] {margin:0;padding:0 3px 0 0}
+.pai-auth-content [data-slot=input-group-addon] svg {width:20px;height:20px}
+.pai-auth-content [data-slot=input-group-addon] button {width:44px;height:44px;border-radius:11px}
+.pai-auth-content [data-slot=field-description] {font-size:14px}
+.pai-auth .pai-auth-submit {
+  height: 50px;
+  border-radius: 999px;
+  margin-top: 5px;
+  font-size: 16px;
+  font-weight: 650;
+  gap: 10px;
+}
+.pai-auth-submit svg {width:18px;height:18px}
+.pai-auth-switch {text-align:center;font-size:15px;margin-top:24px}
+.pai-auth-switch a {font-weight:650;color:var(--accent-foreground)}
+.pai-auth-switch a:hover,.pai-auth-story a:hover {text-decoration:underline;text-underline-offset:4px}
+
+/* Keep the artwork independent of form height when validation messages appear. */
+.pai-auth-story {
+  position: sticky;
+  top: 20px;
+  height: calc(100svh - 40px);
+  margin: 20px 20px 20px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(36px, 7svh, 96px);
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 32px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 90% 14%, #cfeaff, transparent 62%),
+    radial-gradient(ellipse at 14% 67%, #ffd6e4, transparent 62%),
+    linear-gradient(135deg, #fff1f2, #ede7ff);
+}
+[data-theme=dark] .pai-auth-story {
+  background:
+    radial-gradient(ellipse at 90% 14%, #222a49, transparent 62%),
+    radial-gradient(ellipse at 14% 67%, #441d35, transparent 62%),
+    linear-gradient(135deg, #211924, #231f35);
+}
+.pai-auth-story .pai-art {width:min(90%, 66svh, 740px);flex:none}
+.pai-auth-story .pai-waves {width:175%;left:-38%;opacity:.83}
+.pai-auth-story h2 {
+  font-size: clamp(36px, min(3.7vw, 6svh), 64px);
+  line-height: 1.08;
+  letter-spacing: -.06em;
+  font-weight: 610;
+}
+.pai-auth-story a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 530;
+  letter-spacing: -.02em;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .pai-auth-content {animation:pai-auth-in .36s ease-out}
+  .pai-auth-submit svg,.pai-auth-story a svg {transition:translate .22s}
+  .pai-auth-submit:enabled:hover svg {translate:3px 0}
+  .pai-auth-story a:hover svg {translate:2px -2px}
+  @keyframes pai-auth-in {from {opacity:.55;transform:translateY(5px)}}
+}
+@media(max-height:740px) {
+  .pai-auth-content {padding-block:32px}
+  .pai-auth-content form {margin-top:26px}
+  .pai-auth-content [data-slot=field-group] {gap:17px}
+}
+@media(max-width:860px), (max-height:490px) {
+  .pai-auth {grid-template-columns:1fr}
+  .pai-auth-story {display:none}
+  .pai-auth-panel {width:min(100%,620px);margin-inline:auto}
+  .pai-auth-content {padding-block:48px 88px}
+}
+@media(max-width:540px) {
+  .pai-auth .pai-brand {font-size:26px;gap:6px}
+  .pai-auth .pai-brand svg {width:30px}
+  .pai-auth-content h1 {font-size:clamp(30px,8.5vw,36px)}
+  .pai-auth-content {padding-block:38px 76px}
+}
+@media(max-height:700px) {
+  .pai-auth-panel {padding-block:14px}
+  .pai-auth-content {padding-block:26px}
+}
