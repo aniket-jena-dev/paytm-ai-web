@@ -77,7 +77,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
   const [volume, setVolume] = useState(100);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("");
-  const [capture, setCapture] = useState("off");
+  const [capture, setCapture] = useState("both");
 
   useEffect(() => () => {
     if (running.current) stop(running.current, "ended");
