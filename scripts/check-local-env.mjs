@@ -1,5 +1,6 @@
 // Read only local files. Do not import the app, contact providers or print credentials.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createECDH } from "node:crypto";
 import { parseEnv } from "node:util";
 
 function read(file) {
@@ -23,7 +24,8 @@ function loopback(value, protocol) {
   return protocol.includes(url.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 }
 
-const web = read("../.env.local");
+const override = "../.env.development.local";
+const web = { ...read("../.env.local"), ...(existsSync(new URL(override, import.meta.url)) ? read(override) : {}) };
 const voice = read("../../services/voice-agent-service/server/.env.local");
 const worker = read("../services/invite-email/.env.local");
 const valid = value => Boolean(value && value !== "[SENSITIVE]");
@@ -34,6 +36,21 @@ check("Dashboard and voice callbacks use matching local origins",
   local(web.VOICE_SERVICE_URL) && web.VOICE_SERVICE_URL === voice.VOICE_PUBLIC_ORIGIN);
 check("Local database or proxy selected", !Object.hasOwn(web, "PAI_CLOUD_SQL") &&
   loopback(web.DATABASE_URL, ["postgresql:", "postgres:"]));
+if (URL.canParse(web.DATABASE_URL)) {
+  const port = new URL(web.DATABASE_URL).port || "5432";
+  console.log(port === "5433" ? "WARNING Port 5433 is the live Mumbai proxy." : "Database port", port);
+}
+if (web.VAPID_PUBLIC_KEY || web.VAPID_PRIVATE_KEY || web.VAPID_SUBJECT) {
+  let matches = false;
+  try {
+    const pair = createECDH("prime256v1");
+    pair.setPrivateKey(Buffer.from(web.VAPID_PRIVATE_KEY, "base64url"));
+    matches = pair.getPublicKey().toString("base64url") === web.VAPID_PUBLIC_KEY;
+  } catch { /* Do not log private key material. */ }
+  check("Web Push key pair matches and contact is present", matches && valid(web.VAPID_SUBJECT));
+} else {
+  console.log("Web Push is disabled. See docs/workspace-notifications.md.");
+}
 check("Auth signing secret present", valid(web.BETTER_AUTH_SECRET) && web.BETTER_AUTH_SECRET.length >= 32);
 check("Voice service and webhook secrets match across services",
   matches(web.VOICE_SERVICE_TOKEN, voice.VOICE_SERVICE_TOKEN) &&

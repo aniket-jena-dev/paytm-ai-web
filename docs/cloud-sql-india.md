@@ -12,7 +12,9 @@ Nine migrations were checked against the Drizzle journal. No Supabase data was c
 
 ## Local access to Mumbai
 
-The local dashboard uses a separate limited login in ignored `.env.local`. This is live data. Do not seed, run smoke scripts, or apply test migrations using this environment. Keep the loopback proxy running. After restarting Windows, use this PowerShell command in a separate terminal.
+The development server can override the proxy with `DATABASE_URL` in ignored `.env.development.local`. Run `pnpm check:local` to check which port the development files select. Environment variables inherited from the shell take precedence.
+
+The separate limited login in `.env.local` connects to **live data** through port 5433. Production builds and tools that load only `.env.local` can still use this connection. Do not seed, run smoke scripts, or apply test migrations through the proxy. For authorized access to Mumbai, run this PowerShell command in a separate terminal.
 
 ```powershell
 & "$env:LOCALAPPDATA\PAI\cloud-sql-proxy.exe" --address 127.0.0.1 --port 5433 --enable-builtin-metrics=false portfolio-projects-500804:asia-south1:pai-mumbai

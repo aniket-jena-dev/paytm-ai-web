@@ -10,6 +10,10 @@ Open **Settings → Browser notifications** and choose which events to receive. 
 
 Messages contain a generic result and an internal destination. They omit contact details, campaign names, transcripts and media links. The destination requires workspace access. The active workspace, session expiry, membership, deployment public key and selected categories are checked when dispatching. Already accepted alerts may still arrive after signing out.
 
+## Local development
+
+For `pnpm dev`, keep the on-device database URL and a dedicated development VAPID pair together in ignored `.env.development.local`. Check the selected port and key pair with `pnpm check:local`. Refresh the page and sign in to a local workspace after changing databases. Each browser origin needs its own opt-in, including localhost and the hosted dashboard.
+
 ## Enable in a reviewed environment
 
 1. Verify the target database and migration journal. The normal localhost proxy on port 5433 connects to live data. Rehearse on disposable PostgreSQL first. Follow the [review checklist](local-review-2026-12-16.md) for 0010, then apply [0011](../drizzle/0011_workspace_push.sql) with the migration identity using `pnpm exec drizzle-kit migrate` after approval.

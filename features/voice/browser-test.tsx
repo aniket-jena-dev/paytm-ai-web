@@ -78,7 +78,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(100);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
-  const [rehearsal, setRehearsal] = useState("");
+  const [rehearsal, setRehearsal] = useState("unknown");
   const [requestedCapture, setCapture] = useState("both");
   const capture = !canRecord && requestedCapture === "both" ? "text" : requestedCapture;
 
@@ -219,8 +219,9 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
         <FieldLabel htmlFor={id + "-rehearsal"}>Synthetic lead for rehearsal</FieldLabel>
         <ChoiceSelect id={id + "-rehearsal"} value={rehearsal} onValueChange={setRehearsal} disabled={active || disabled}
           className="min-h-11 w-full min-w-0" options={[
-            ["", "Open conversation"], ["digital_gold", "Digital gold interest"], ["digital_silver", "Digital silver interest"],
-            ["mutual_funds", "Mutual fund interest"], ["unknown", "No recorded interest"], ["hindi_gold", "Digital gold · Prefers Hindi"],
+            ["unknown", "No recorded interest · Agent speaks first"], ["", "Open conversation · I’ll speak first"],
+            ["digital_gold", "Digital gold interest"], ["digital_silver", "Digital silver interest"],
+            ["mutual_funds", "Mutual fund interest"], ["hindi_gold", "Digital gold · Prefers Hindi"],
           ]} />
       </Field>
       <Field>
@@ -236,7 +237,9 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
           : canRecord === undefined ? "Could not check recording availability. Refresh when the voice service is online."
           : "This voice service has no audio storage configured. You can still save a transcript."}
       </p>
-      <p role="status" className="text-muted-foreground">{status === "Connected" ? "Connected. Speak to test the agent." : status}</p>
+      <p role="status" className="text-muted-foreground">{status === "Connected"
+        ? rehearsal ? "Connected. You can interrupt the agent at any time." : "Connected. Say hello to start the conversation."
+        : status}</p>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {/* This stream is a live call with no prerecorded audio. */}
       <audio ref={output} autoPlay aria-label="Agent audio" />
