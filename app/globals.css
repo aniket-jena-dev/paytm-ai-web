@@ -246,10 +246,10 @@
 }
 @media (min-width: 76rem) {
   .agent-studio { grid-template-columns: minmax(0, 1fr) minmax(20rem, 32%); align-items: start; }
-  .agent-studio #test { position: sticky; top: 1rem; }
+  .agent-studio .agent-test-panel { position: sticky; top: 1rem; }
 }
 @media (max-width: 75.99rem) {
-  .agent-studio #test { grid-row: 1; }
+  .agent-studio .agent-test-panel { grid-row: 1; }
 }
 .page-heading { margin-bottom: var(--section-gap); }
 .page-heading h1 { font-size: var(--page-title-size); line-height: 1.2; letter-spacing: -.03em; font-weight: 700; }

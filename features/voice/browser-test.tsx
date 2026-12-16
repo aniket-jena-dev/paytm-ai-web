@@ -4,7 +4,7 @@ import { ChoiceSelect } from "@/components/choice-select";
 import { Slider } from "@/components/ui/slider";
 import { Field, FieldLabel } from "@/components/ui/field";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { MicrophoneIcon as Mic } from "@phosphor-icons/react/dist/ssr/Microphone";
 import { MicrophoneSlashIcon as MicOff } from "@phosphor-icons/react/dist/ssr/MicrophoneSlash";
 import { PhoneDisconnectIcon as PhoneOff } from "@phosphor-icons/react/dist/ssr/PhoneDisconnect";
@@ -19,6 +19,7 @@ const sessionResponse = voiceConnection.extend({ callId: z.uuid() });
 const answer = z.object({ type: z.literal("answer"), sdp: z.string().min(1).max(128_000) });
 type Attempt = {
   stopped?: boolean;
+  connected?: boolean;
   stream?: MediaStream;
   peer?: RTCPeerConnection;
   callId?: string;
@@ -67,6 +68,7 @@ function gatherIce(peer: RTCPeerConnection, signal: AbortSignal) {
 }
 
 export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { agentId: string; draftVersion?: string; canRecord?: boolean; disabled: boolean }) {
+  const id = useId();
   const running = useRef<Attempt | null>(null);
   const output = useRef<HTMLAudioElement>(null);
   const [status, setStatus] = useState("Ready");
@@ -77,14 +79,10 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
   const [volume, setVolume] = useState(100);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("");
-  const [capture, setCapture] = useState("both");
+  const [requestedCapture, setCapture] = useState("both");
+  const capture = !canRecord && requestedCapture === "both" ? "text" : requestedCapture;
 
-  useEffect(() => () => {
-    if (running.current) stop(running.current, "ended");
-    running.current = null;
-  }, []);
-
-  function finish(attempt: Attempt, message?: string) {
+  const finish = useCallback((attempt: Attempt, message?: string) => {
     if (running.current !== attempt) return;
     stop(attempt, message ? "connection_failed" : "ended");
     running.current = null;
@@ -93,7 +91,20 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
     setPlaybackBlocked(false);
     setStatus(message ? "Connection ended" : "Test ended");
     if (message) setError(message);
-  }
+  }, []);
+
+  // Next may restore this component's state after hiding it. A stopped
+  // stream cannot resume, so reset the controls as well as the peer.
+  useLayoutEffect(() => {
+    function endTest() {
+      if (running.current) finish(running.current);
+    }
+    window.addEventListener("pagehide", endTest);
+    return () => {
+      window.removeEventListener("pagehide", endTest);
+      endTest();
+    };
+  }, [finish]);
 
   async function playAudio(attempt: Attempt) {
     const player = output.current;
@@ -130,6 +141,9 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
         return;
       }
       if (attempt.stopped) { attempt.stream.getTracks().forEach((track) => track.stop()); return; }
+      for (const track of attempt.stream.getAudioTracks()) {
+        track.onended = () => finish(attempt, "Microphone disconnected. Check the device and start a new test.");
+      }
       setStatus("Starting voice session");
       const provision = await fetch(sessionsUrl, {
         method: "POST", headers: { "content-type": "application/json" },
@@ -161,12 +175,16 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
       };
       peer.onconnectionstatechange = () => {
         if (attempt.stopped) return;
-        clearTimeout(attempt.disconnect);
         if (peer.connectionState === "connected") {
-          clearTimeout(attempt.timeout);
-          attempt.timeout = setTimeout(() => finish(attempt), 10 * 60_000);
+          clearTimeout(attempt.disconnect);
+          if (!attempt.connected) {
+            attempt.connected = true;
+            clearTimeout(attempt.timeout);
+            attempt.timeout = setTimeout(() => finish(attempt), 10 * 60_000);
+          }
           setStatus("Connected");
         } else if (peer.connectionState === "disconnected") {
+          clearTimeout(attempt.disconnect);
           setStatus("Reconnecting");
           attempt.disconnect = setTimeout(() => finish(attempt, "The audio connection was lost."), 5_000);
         } else if (peer.connectionState === "failed" || peer.connectionState === "closed") {
@@ -198,16 +216,16 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
   return (
     <div className="grid gap-3">
       <Field>
-        <FieldLabel htmlFor="rehearsal">Synthetic lead for rehearsal</FieldLabel>
-        <ChoiceSelect id="rehearsal" value={rehearsal} onValueChange={setRehearsal} disabled={active || disabled}
+        <FieldLabel htmlFor={id + "-rehearsal"}>Synthetic lead for rehearsal</FieldLabel>
+        <ChoiceSelect id={id + "-rehearsal"} value={rehearsal} onValueChange={setRehearsal} disabled={active || disabled}
           className="min-h-11 w-full min-w-0" options={[
             ["", "Open conversation"], ["digital_gold", "Digital gold interest"], ["digital_silver", "Digital silver interest"],
             ["mutual_funds", "Mutual fund interest"], ["unknown", "No recorded interest"], ["hindi_gold", "Digital gold · Prefers Hindi"],
           ]} />
       </Field>
       <Field>
-        <FieldLabel htmlFor="capture">Save with this test</FieldLabel>
-        <ChoiceSelect id="capture" className="min-h-11 w-full min-w-0" value={capture}
+        <FieldLabel htmlFor={id + "-capture"}>Save with this test</FieldLabel>
+        <ChoiceSelect id={id + "-capture"} className="min-h-11 w-full min-w-0" value={capture}
           disabled={active || disabled} onValueChange={setCapture} options={[
             ["off", "Call details only"], ["text", "Transcript only"],
             ...(canRecord ? [["both", "Recording and transcript"]] : []),

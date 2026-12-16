@@ -68,7 +68,7 @@ async function CallContent({ params, searchParams }: Props) {
           {call.startedAt && " · " + workspaceTime.format(call.startedAt) + " IST"}</p>
         <p className="[overflow-wrap:anywhere]">{[call.provider, call.model].filter(Boolean).join(" · ")}</p>
         {call.outcome && <p>{call.outcome}</p>}
-        {awaiting && <RefreshCall />}
+        {awaiting && <RefreshCall key={call.id} />}
       </header>
       <Card>
         <CardHeader><CardTitle><h2>Recording</h2></CardTitle></CardHeader>

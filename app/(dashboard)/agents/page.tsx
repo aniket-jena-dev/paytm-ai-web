@@ -64,7 +64,7 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="ghost" className="mobile-tap"><Link href={"/calls?agent=" + agent.id}><History weight="duotone" aria-hidden="true" data-icon="inline-start" />Calls</Link></Button>
-                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test"}><Mic weight="duotone" aria-hidden="true" data-icon="inline-start" />Test agent</Link></Button>
+                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test-" + agent.id}><Mic weight="duotone" aria-hidden="true" data-icon="inline-start" />Test agent</Link></Button>
               </div>
             </li>
           ))}

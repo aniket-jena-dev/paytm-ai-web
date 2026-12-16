@@ -5,7 +5,7 @@ import { archiveAgentPrompt } from "@/features/voice/prompt-storage";
 import { problem, readJson, sameOrigin, voiceAdmin, voiceService, getVoicePresets } from "@/features/voice/server";
 
 const input = z.discriminatedUnion("operation", [
-  z.strictObject({ operation: z.literal("create"), requestId: z.uuid(), config: agentConfig }),
+  z.strictObject({ operation: z.literal("create"), requestId: z.uuid().toLowerCase(), config: agentConfig }),
   z.strictObject({ operation: z.literal("save"), agentId: z.uuid(), draftVersion: z.iso.datetime(), config: agentConfig }),
   z.strictObject({ operation: z.literal("publish"), agentId: z.uuid(), draftVersion: z.iso.datetime() }),
 ]);

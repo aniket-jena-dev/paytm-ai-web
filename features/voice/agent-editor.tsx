@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon as Copy } from "@phosphor-icons/react/dist/ssr/Copy";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ const presetLabels = new Map([
   ["en-US", "English (US)"],
   ["hi-IN", "Hindi (India)"],
   ["cartesia", "Cartesia"],
-  ["deepgram", "Deepgram Flux"],
+  ["deepgram", "Deepgram"],
   ["default", "Default voice"],
 ]);
 
@@ -39,7 +39,14 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
   serviceState: "unconfigured" | "unavailable" | "reachable";
   presets?: VoicePresets;
 }) {
+  const fieldId = useId();
+  const visible = useRef(false);
+  useLayoutEffect(() => {
+    visible.current = true;
+    return () => { visible.current = false; };
+  }, []);
   const requestId = useRef<string | null>(null);
+  const createdId = useRef<string | null>(null);
   const [draftVersion, setVersion] = useState(version);
   const router = useRouter();
   const serviceReady = serviceState === "reachable";
@@ -91,6 +98,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
     try {
       const response = await fetch("/api/voice/agents", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(command),
+        signal: AbortSignal.timeout(30_000),
       });
       const result = await response.json();
       if (!response.ok) { setError(result.error ?? "The request failed."); return null; }
@@ -137,15 +145,19 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readingPrompt || promptError) return;
+    if (pending || readingPrompt || promptError) return;
     if (!prompt) {
       setPromptError("Upload a system prompt before saving.");
       return;
     }
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "");
+    // An in-flight create can finish while Next has this editor hidden.
+    // Further saves in this form must update the same draft.
+    const target = id ?? createdId.current;
     const result = await send({
-      operation: id ? "save" : "create", ...(id ? { agentId: id, draftVersion } : { requestId: requestId.current ??= crypto.randomUUID() }),
+      ...(target ? { operation: "save", agentId: target, draftVersion }
+        : { operation: "create", requestId: requestId.current ??= crypto.randomUUID() }),
       config: {
         name: value("name"), systemPrompt: prompt,
         language: value("language"), stt: { provider: "deepgram", model: value("deepgramModel") },
@@ -154,16 +166,21 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
       },
     });
     if (!result) return;
+    if (!id) createdId.current = result.id;
     setVersion(result.draftVersion);
     setDirty(false);
     setMessage("Draft saved.");
+    if (!visible.current) return;
     if (!id) router.replace("/agents/" + result.id);
-    router.refresh();
+    else router.refresh();
   }
 
   async function publish() {
     const result = await send({ operation: "publish", agentId: id, draftVersion });
-    if (result) { setMessage("Published revision " + result.version + "."); router.refresh(); }
+    if (result) {
+      setMessage("Published revision " + result.version + ".");
+      if (visible.current) router.refresh();
+    }
   }
 
   return (
@@ -174,12 +191,12 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={(event) => {
-            if (event.target.id !== "prompt-file") setDirty(true);
+            if (event.target.id !== fieldId + "-prompt-file") setDirty(true);
           }}>
             <fieldset disabled={pending} className="grid gap-4">
               <Field>
-                <FieldLabel htmlFor="name">Name</FieldLabel>
-                <Input id="name" name="name" maxLength={100} defaultValue={initial?.name} required />
+                <FieldLabel htmlFor={fieldId + "-name"}>Name</FieldLabel>
+                <Input id={fieldId + "-name"} name="name" maxLength={100} defaultValue={initial?.name} required />
               </Field>
               <FieldSet className="gap-2">
                 <FieldLegend className="mb-0">Voice presets</FieldLegend>
@@ -196,12 +213,12 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
 
                     return (
                       <Field key={name}>
-                        <FieldLabel htmlFor={name}>{label}</FieldLabel>
+                        <FieldLabel htmlFor={fieldId + "-" + name}>{label}</FieldLabel>
                         {available ? (
                           <Select name={name} value={controlled} defaultValue={controlled === undefined ? saved : undefined}
                             onValueChange={(value) => changePreset(name, value)}
                             required disabled={pending}>
-                            <SelectTrigger id={name} className="w-full">
+                            <SelectTrigger id={fieldId + "-" + name} className="w-full">
                               <SelectValue placeholder="Choose a preset" />
                             </SelectTrigger>
                             <SelectContent position="popper" align="start">
@@ -217,7 +234,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                             </SelectContent>
                           </Select>
                         ) : (
-                          <Input id={name} name={name} maxLength={maxLength} defaultValue={saved} required />
+                          <Input id={fieldId + "-" + name} name={name} maxLength={maxLength} defaultValue={saved} required />
                         )}
                       </Field>
                     );
@@ -231,11 +248,11 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                     onClick={usePaytmPrompt} disabled={readingPrompt}>Use Paytm Money demo prompt</Button>
                 )}
                 <Field data-invalid={!!promptError}>
-                  <FieldLabel htmlFor="prompt-file">Upload prompt file</FieldLabel>
-                  <Input id="prompt-file" type="file" accept=".txt,.md,.markdown"
-                    aria-describedby="prompt-file-help" aria-invalid={!!promptError}
+                  <FieldLabel htmlFor={fieldId + "-prompt-file"}>Upload prompt file</FieldLabel>
+                  <Input id={fieldId + "-prompt-file"} type="file" accept=".txt,.md,.markdown"
+                    aria-describedby={fieldId + "-prompt-file-help"} aria-invalid={!!promptError}
                     onChange={importPrompt} disabled={readingPrompt} />
-                  <FieldDescription id="prompt-file-help">
+                  <FieldDescription id={fieldId + "-prompt-file-help"}>
                     Choose a UTF-8 text or Markdown file up to 1 MiB. Upload another file to replace the prompt.
                   </FieldDescription>
                   {promptError && <Alert variant="destructive" role="alert"><AlertDescription>{promptError}</AlertDescription></Alert>}
@@ -249,12 +266,12 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                 {prompt && (
                   <div className="grid gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 id="prompt-preview-heading" className="text-sm font-medium">Prompt preview</h3>
+                      <h3 id={fieldId + "-prompt-preview-heading"} className="text-sm font-medium">Prompt preview</h3>
                       <Button type="button" variant="outline" size="sm" onClick={copyPrompt}>
                         <Copy weight="duotone" aria-hidden="true" data-icon="inline-start" /> Copy prompt
                       </Button>
                     </div>
-                    <pre tabIndex={0} aria-labelledby="prompt-preview-heading"
+                    <pre tabIndex={0} aria-labelledby={fieldId + "-prompt-preview-heading"}
                       className="max-h-72 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border bg-muted p-3 text-sm">{prompt}</pre>
                     {copyStatus && <p role="status" className="text-sm text-muted-foreground">{copyStatus}</p>}
                   </div>
@@ -271,7 +288,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
         </CardContent>
       </Card>
       {id && (
-        <Card id="test" className="min-w-0 scroll-mt-4">
+        <Card id={"test-" + id} className="agent-test-panel min-w-0 scroll-mt-4">
           <CardHeader><CardTitle><h2>Browser voice test</h2></CardTitle>
             <CardDescription>{serviceState === "unconfigured" ? "Configure the voice service to enable testing." : serviceState === "unavailable"
               ? "PAI could not reach the authenticated voice service. Check that it is running and refresh." : dirty

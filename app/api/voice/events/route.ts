@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, webhookEvents } from "@/db/schema";
 import { captureRequested, transcriptRequested } from "@/features/voice/call-records";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!secret || secret.length < 32 || !/^\d{10}$/.test(timestamp) ||
     Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300 ||
     !/^sha256=[0-9a-f]{64}$/.test(signature)) return problem("Invalid signature.", 401);
-  const raw = await readBody(request, 64 * 1024);
+  const raw = await readBody(request, 64 * 1024).catch(() => null);
   if (!raw) return problem("Invalid event body.", 400);
   const expected = createHmac("sha256", secret).update(timestamp + ".").update(raw).digest();
   if (!timingSafeEqual(expected, Buffer.from(signature.slice(7), "hex"))) return problem("Invalid signature.", 401);
@@ -36,9 +36,18 @@ export async function POST(request: Request) {
     const where = and(eq(calls.id, event.callId), eq(calls.kind, "browser_test"));
     const [call] = await tx.select({
       id: calls.id, organizationId: calls.organizationId, status: calls.status, startedAt: calls.startedAt,
-      extracted: calls.extractedData, transcript: calls.transcript, recordingObjectKey: calls.recordingObjectKey, captureRequested, transcriptRequested,
+      // Lifecycle events never need speech. Avoid detoasting completed transcripts
+      // or transferring them back on a late recording notification.
+      extracted: event.type === "artifacts" ? calls.extractedData : sql`null`,
+      hasTranscript: sql<boolean>`${calls.transcript} is not null`,
+      recordingObjectKey: calls.recordingObjectKey, captureRequested, transcriptRequested,
     }).from(calls).where(where).for("update");
     if (!call) return false;
+    const data = { ...(call.extracted as Record<string, unknown> | null) };
+    // Reject a contradictory part count before issuing a processed receipt.
+    // A corrected retry with the same event ID must still be accepted.
+    if (event.type === "artifacts" && event.transcript && !call.hasTranscript &&
+        data.parts && data.parts !== event.parts) return "part_conflict";
 
     const [receipt] = await tx.insert(webhookEvents).values({
       organizationId: call.organizationId, provider: "pai_voice_v1", externalEventId: event.id,
@@ -49,14 +58,15 @@ export async function POST(request: Request) {
     if (!receipt) return true;
     if (event.type === "artifacts") {
       if (!call.captureRequested && !call.transcriptRequested) return true;
-      const data = { ...(call.extracted as Record<string, unknown> | null) };
-      let transcript = call.transcript;
-      if (event.recordingFailed && call.captureRequested) data.recordingFailed = true;
-      if (event.transcript && !transcript) {
+      let transcript: typeof event.transcript;
+      const newRecording = call.captureRequested && !call.recordingObjectKey ? event.recordingObjectKey : undefined;
+      const newFailure = event.recordingFailed && call.captureRequested && !call.recordingObjectKey && !data.recordingFailed;
+      if (newFailure) data.recordingFailed = true;
+      if (newRecording) delete data.recordingFailed;
+      if (event.transcript && !call.hasTranscript) {
         if (event.part === undefined || !event.parts) transcript = event.transcript;
         else {
           // Hold incomplete parts only on the locked call. Receipts contain no speech.
-          if (data.parts && data.parts !== event.parts) return false;
           const pieces = (data.pieces ?? {}) as Record<number, typeof event.transcript>;
           pieces[event.part] ??= event.transcript;
           if (Object.keys(pieces).length === event.parts) {
@@ -65,10 +75,9 @@ export async function POST(request: Request) {
             delete data.parts;
           } else Object.assign(data, { pieces, parts: event.parts });
         }
-      }
+      } else if (!newRecording && !newFailure) return true;
       await tx.update(calls).set({
-        extractedData: data, transcript,
-        recordingObjectKey: call.captureRequested ? call.recordingObjectKey ?? event.recordingObjectKey : undefined,
+        extractedData: data, transcript, recordingObjectKey: newRecording,
       }).where(where);
       return true;
     }
@@ -83,5 +92,6 @@ export async function POST(request: Request) {
     }
     return true;
   });
+  if (processed === "part_conflict") return problem("Transcript part count changed.", 409);
   return processed ? Response.json({ received: true }) : problem("Test session not found.", 404);
 }

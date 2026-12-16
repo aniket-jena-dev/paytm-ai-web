@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
-import { createServer } from "node:http";
+import { startVoiceFixture } from "./voice-fixture.mjs";
 import pg from "pg";
 import { verifyFixture } from "./fixture.mjs";
 
@@ -14,15 +14,7 @@ const secret = process.env.VOICE_WEBHOOK_SECRET;
 assert(token?.length >= 32 && secret?.length >= 32 && token !== secret);
 
 const provisioned = new Map();
-const service = createServer(async (req, res) => {
-  if (req.headers.authorization !== "Bearer " + token) { res.writeHead(401).end(); return; }
-  if (req.method === "GET" && req.url === "/v1/test-presets") {
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      version: 1, languages: ["en-IN", "hi-IN", "en-hi"], stt: { provider: "deepgram", model: "test-model" },
-      llm: { provider: "gemini", model: "test-model" }, tts: { provider: "cartesia", voice: "default" },
-    }));
-    return;
-  }
+const stopVoiceFixture = await startVoiceFixture(async (req, res) => {
   if (req.method === "POST" && req.url === "/v1/test-sessions") {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -74,10 +66,6 @@ async function sendEvent(url, event, age = 0, valid = true) {
     "content-type": "application/json", "x-pai-timestamp": stamp, "x-pai-signature": "sha256=" + digest,
   }, body });
 }
-await new Promise((resolve, reject) => {
-  service.once("error", reject);
-  service.listen(Number(fake.port), fake.hostname, resolve);
-});
 const db = new pg.Client({ connectionString: database.href });
 const agentPath = "/api/voice/agents";
 const testPath = "/api/voice/test-sessions";
@@ -107,7 +95,14 @@ try {
   assert(agentPage.includes("Paytm Money demat onboarding rehearsal"), "New agent editor should prefill the Paytm demo prompt");
   const meeraPage = await (await owner("/agents/new?template=meera", undefined, "GET")).text();
   assert(meeraPage.includes("Meera") && meeraPage.includes("Digital silver on Paytm"), "Meera has a separate campaign draft");
-  let { id, draftVersion } = await json(await owner(agentPath, { operation: "create", requestId: randomUUID(), config: { ...config, firstMessage: "Legacy greeting" } }));
+  const create = { operation: "create", requestId: randomUUID(), config: { ...config, firstMessage: "Legacy greeting" } };
+  let { id, draftVersion } = await json(await owner(agentPath, create));
+  assert.deepEqual(await json(await owner(agentPath, create)), { id, draftVersion });
+  assert.deepEqual(await json(await owner(agentPath, { ...create, requestId: create.requestId.toUpperCase() })), { id, draftVersion });
+  assert.equal((await owner(agentPath, { ...create, config })).status, 409);
+  const noGreeting = { ...create, requestId: randomUUID(), config };
+  const noGreetingDraft = await json(await owner(agentPath, noGreeting));
+  assert.deepEqual(await json(await owner(agentPath, noGreeting)), noGreetingDraft);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, language: "invalid_code" } })).status, 400);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, tts: { ...config.tts, apiKey: "credential" } } })).status, 400);
   assert.equal((await other(testPath, { agentId: id, draftVersion })).status, 404);
@@ -118,6 +113,7 @@ try {
   const draft = { ...config, systemPrompt: "Updated draft. ".repeat(12_000).trim() };
   const stale = draftVersion;
   ({ draftVersion } = await json(await owner(agentPath, { operation: "save", agentId: id, draftVersion, config: draft })));
+  assert.equal((await owner(agentPath, create)).status, 409);
   assert.equal((await owner(agentPath, { operation: "publish", agentId: id, draftVersion: stale })).status, 409);
   assert.equal((await owner(testPath, { agentId: id, draftVersion: stale })).status, 409);
   assert.equal((await owner(testPath, { agentId: id, draftVersion, rehearsal: "unrecognised" })).status, 400);
@@ -204,7 +200,10 @@ try {
   const part = n => ({ ...eventFor(chunkCall.callId, "artifacts"), part: n, parts: 2,
     transcript: [{ speaker: "agent", text: "Hindi " + n, interrupted: true, captured: true, startMs: n*300, endMs: n*300+100 }] });
   const second = part(1);
-  for (const event of [second, second, part(0)]) assert.equal((await sendEvent(provision.eventUrl, event)).status, 200);
+  const corrected = part(0);
+  for (const event of [second, second]) assert.equal((await sendEvent(provision.eventUrl, event)).status, 200);
+  assert.equal((await sendEvent(provision.eventUrl, { ...corrected, parts: 3 })).status, 409);
+  assert.equal((await sendEvent(provision.eventUrl, corrected)).status, 200);
   const final = (await db.query("select transcript,extracted_data from calls where id=$1",[chunkCall.callId])).rows[0];
   assert.deepEqual(final.transcript.map(t=>t.text), ["Hindi 0","Hindi 1"]);
   assert(!final.extracted_data.pieces);
@@ -225,6 +224,5 @@ try {
   console.log("Voice smoke passed: drafts, revisions, provisioning, event authenticity and deduplication, timeout, and workspace access.");
 } finally {
   await db.end();
-  service.closeAllConnections();
-  await new Promise((resolve) => service.close(resolve));
+  await stopVoiceFixture();
 }

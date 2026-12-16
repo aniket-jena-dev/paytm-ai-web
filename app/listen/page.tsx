@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { PlaybackProvider, RecordingPlayer } from "@/features/voice/recording-player";
 
-export default function SharedAudio() {
+function subscribeToLink(change: () => void) {
+  window.addEventListener("hashchange", change);
+  return () => window.removeEventListener("hashchange", change);
+}
+
+function SharedRecording({ token }: { token: string }) {
   const [src, setSrc] = useState<string>();
   const [error, setError] = useState(false);
   useEffect(() => {
     // Keep bearer credentials in the URL fragment, out of HTTP request paths.
-    const token = window.location.hash.slice(1);
     const controller = new AbortController();
     let url: string | undefined;
     async function load() {
@@ -23,12 +27,24 @@ export default function SharedAudio() {
       setSrc(url);
     }
     load().catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, []);
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+      setSrc(undefined);
+      setError(false);
+    };
+  }, [token]);
+  if (src) return <PlaybackProvider><RecordingPlayer src={src} /></PlaybackProvider>;
+  return <p role="status">{error
+    ? "This recording is unavailable. The link may have expired or been revoked." : "Loading recording…"}</p>;
+}
+
+export default function SharedAudio() {
+  const token = useSyncExternalStore(subscribeToLink, () => window.location.hash.slice(1), () => null);
   return <main className="mx-auto max-w-lg px-4 py-16">
     <Card><CardHeader><CardTitle><h1>Shared call recording</h1></CardTitle></CardHeader>
-      <CardContent>{src ? <PlaybackProvider><RecordingPlayer src={src} /></PlaybackProvider> : <p role="status">{error
-        ? "This recording is unavailable. The link may have expired or been revoked." : "Loading recording…"}</p>}</CardContent>
+      <CardContent>{token === null ? <p role="status">Loading recording…</p>
+        : <SharedRecording key={token} token={token} />}</CardContent>
     </Card>
   </main>;
 }

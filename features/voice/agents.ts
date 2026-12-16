@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isDeepStrictEqual } from "node:util";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { pageSize } from "@/lib/directory";
 import { db } from "@/db";
@@ -12,7 +13,8 @@ type Agent = typeof agents.$inferSelect;
 export function savedConfig(agent: Agent) {
   const languages = Array.isArray(agent.supportedLanguages) ? agent.supportedLanguages : [];
   return agentConfig.safeParse({
-    name: agent.name, systemPrompt: agent.systemPrompt, firstMessage: agent.firstMessage || undefined,
+    name: agent.name, systemPrompt: agent.systemPrompt,
+    ...(agent.firstMessage ? { firstMessage: agent.firstMessage } : {}),
     language: languages[0], stt: agent.sttConfiguration, llm: agent.llmConfiguration, tts: agent.ttsConfiguration,
   });
 }
@@ -66,8 +68,12 @@ export function saveDraft(admin: Admin, config: AgentConfig, command:
       const [created] = await tx.insert(agents).values({ ...draftFields(config), id, organizationId, agentType: "voice" })
         .onConflictDoNothing().returning(fields);
       if (created) return created;
-      const [saved] = await tx.select(fields).from(agents).where(where);
-      return saved;
+      // A retry is safe only while the saved draft still matches this request.
+      const [existing] = await tx.select().from(agents).where(where).for("share");
+      if (!existing) return null;
+      const saved = savedConfig(existing);
+      if (!saved.success || !isDeepStrictEqual(saved.data, config)) return null;
+      return { id: existing.id, draftVersion: existing.updatedAt };
     }
     const [agent] = await tx.select(fields).from(agents).where(where).for("update");
     if (!agent || agent.draftVersion.toISOString() !== command.draftVersion) return null;
@@ -96,13 +102,15 @@ export function publishDraft(admin: Admin, id: string, draftVersion: string, pre
       eq(agentRevisions.organizationId, organizationId), eq(agentRevisions.agentId, id),
     )).orderBy(desc(agentRevisions.version)).limit(1);
     const previous = latest && agentConfig.safeParse(latest.configuration);
-    const same = previous?.success && JSON.stringify(previous.data) === JSON.stringify(config.data);
+    const same = previous?.success && isDeepStrictEqual(previous.data, config.data);
     const version = same && latest ? latest.version : (latest?.version ?? 0) + 1;
     if (!same) await tx.insert(agentRevisions).values({
       organizationId, agentId: id, version, configuration: config.data,
     });
-    await tx.update(agents).set({ status: "published" })
-      .where(and(eq(agents.organizationId, organizationId), eq(agents.id, id)));
+    if (agent.status !== "published") {
+      await tx.update(agents).set({ status: "published" })
+        .where(and(eq(agents.organizationId, organizationId), eq(agents.id, id)));
+    }
     return version;
   });
 }
