@@ -48,7 +48,7 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
       const outcome = "Simulated · " + command.outcome.replace("_", " ");
       if (existing) {
         if (existing.outcome !== outcome) throw new CampaignError("This contact already has a different simulation result.");
-        return existing;
+        return { ...existing, created: false };
       }
       const [eligible] = await tx.select({ id: leads.id }).from(recipients)
         .innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
@@ -63,7 +63,7 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
         outcome,
         extractedData: { simulated: true, agentRevisionId: campaign.agentRevisionId, operatorId: userId },
       }).returning({ id: calls.id, outcome: calls.outcome });
-      return result;
+      return { ...result, created: true };
     }
     if (!["draft", "preview_running", "preview_paused"].includes(campaign.status)) throw new CampaignError("This campaign cannot be changed.");
 

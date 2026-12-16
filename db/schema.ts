@@ -103,6 +103,27 @@ export const member = pgTable(
   },
   (t) => [index("member_user_idx").on(t.userId), uniqueIndex("member_org_user_idx").on(t.organizationId, t.userId)],
 ).enableRLS();
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: id(),
+  organizationId: uuid("organization_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  sessionId: uuid("session_id").notNull().references(() => session.id, { onDelete: "cascade" }),
+  applicationKey: text("application_key").notNull(),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  preferences: jsonb("preferences").$type<import("@/features/notifications/events").Preferences>().notNull(),
+  lastTestAt: timestamp("last_test_at", { withTimezone: true }),
+  updatedAt: updated(),
+}, (t) => [
+  uniqueIndex("push_workspace_session_idx").on(t.organizationId, t.sessionId),
+  index("push_session_idx").on(t.sessionId),
+  foreignKey({
+    name: "push_membership_fk", columns: [t.organizationId, t.userId],
+    foreignColumns: [member.organizationId, member.userId],
+  }).onDelete("cascade"),
+]).enableRLS();
+
 export const invitation = pgTable("invitation", {
   id: id(),
   organizationId: uuid("organization_id")

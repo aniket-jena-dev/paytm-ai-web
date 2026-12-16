@@ -107,7 +107,7 @@ export async function createContactPreview(workspace: Workspace, file: ContactFi
   };
 }
 
-export async function confirmContactImport(workspace: Workspace, file: ContactFile, preview: Preview): Promise<ImportReceipt> {
+export async function confirmContactImport(workspace: Workspace, file: ContactFile, preview: Preview): Promise<{ receipt: ImportReceipt; created: boolean }> {
   const { organizationId } = workspace;
   if (file.fingerprint !== preview.fileHash || file.name !== preview.filename) {
     throw new StaleImportError("This file differs from the reviewed version. Create a new preview.");
@@ -132,9 +132,9 @@ export async function confirmContactImport(workspace: Workspace, file: ContactFi
     }).from(contactImports).where(and(
       eq(contactImports.organizationId, organizationId), eq(contactImports.id, preview.batchId),
     ));
-    if (existing) return {
+    if (existing) return { created: false, receipt: {
       batchId: existing.batchId, imported: existing.imported, duplicate: existing.duplicated, review: existing.review,
-    };
+    } };
 
     const rows = await classify(tx, organizationId, prepared);
     if (fingerprintReview(rows) !== preview.reviewHash) {
@@ -155,6 +155,6 @@ export async function confirmContactImport(workspace: Workspace, file: ContactFi
       id: receipt.batchId, organizationId, operatorId: workspace.user.id, filename: file.name, sheet,
       imported: receipt.imported, duplicate, review,
     });
-    return receipt;
+    return { created: true, receipt };
   });
 }

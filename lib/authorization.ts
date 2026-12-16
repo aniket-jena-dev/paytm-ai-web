@@ -26,6 +26,7 @@ async function readWorkspaceAccess() {
   const active = memberships.find(({ id }) => id === session.session.activeOrganizationId);
   return {
     user: session.user,
+    sessionId: session.session.id,
     memberships: memberships.map(({ id, name, role }) => ({ id, name, role })),
     active: active && { id: active.id, name: active.name, role: active.role, policy: readPolicy(active.metadata) },
   };

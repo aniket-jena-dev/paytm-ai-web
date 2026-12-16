@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, webhookEvents } from "@/db/schema";
+import { notifyWorkspace } from "@/features/notifications/server";
 import { captureRequested, transcriptRequested } from "@/features/voice/call-records";
 import { browserRecordingKey, isTerminal, voiceEvent } from "@/features/voice/contract";
 import { problem, readBody } from "@/features/voice/server";
@@ -89,9 +90,13 @@ export async function POST(request: Request) {
         status: event.type, endedAt: call.startedAt && at < call.startedAt ? call.startedAt : at,
         duration: event.durationSeconds ?? null, outcome: event.outcome ?? null,
       }).where(where);
+      return { organizationId: call.organizationId, result: event.type };
     }
     return true;
   });
   if (processed === "part_conflict") return problem("Transcript part count changed.", 409);
+  if (typeof processed === "object") {
+    notifyWorkspace(processed.organizationId, { category: "calls", id: event.callId, kind: "browser", result: processed.result });
+  }
   return processed ? Response.json({ received: true }) : problem("Test session not found.", 404);
 }

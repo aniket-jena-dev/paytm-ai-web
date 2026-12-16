@@ -3,6 +3,7 @@ import { campaignCommand, campaignDraft } from "@/features/campaigns/contract";
 import { createCampaignDraft } from "@/features/campaigns/data";
 import { problem, readJson, sameOrigin } from "@/features/voice/server";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
+import { notifyWorkspace } from "@/features/notifications/server";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return problem("Invalid request origin.", 403);
@@ -30,7 +31,20 @@ export async function PATCH(request: Request) {
   const input = campaignCommand.safeParse(await readJson(request, 8 * 1024));
   if (!input.success) return problem(input.error.issues[0].message, 422);
   try {
-    return Response.json(await applyCampaignCommand(access.organizationId, access.user.id, input.data));
+    const command = input.data;
+    const result = await applyCampaignCommand(access.organizationId, access.user.id, command);
+    if ("created" in result) {
+      if (result.created && command.action === "simulate") {
+        notifyWorkspace(access.organizationId, { category: "calls", id: result.id, kind: "simulation",
+          result: command.outcome === "answered" ? "completed" : "failed" });
+      }
+      return Response.json({ id: result.id, outcome: result.outcome });
+    }
+    const transition = command.action === "advance" && result.status === "preview_completed" ? "completed"
+      : command.action === "start" ? "started" : command.action === "pause" ? "paused"
+      : command.action === "resume" ? "resumed" : null;
+    if (transition) notifyWorkspace(access.organizationId, { category: "campaigns", id: command.id, result: transition });
+    return Response.json(result);
   } catch (error) {
     if (error instanceof CampaignError) return problem(error.message, error.status);
     return problem("Campaign update failed. Refresh before trying again.", 503);

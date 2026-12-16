@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { notifyWorkspace } from "@/features/notifications/server";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { readBody, sameOrigin } from "@/features/voice/server";
 import { ImportError, importOptions, MAX_FILE_BYTES } from "@/features/contact-import/contract";
@@ -49,7 +50,9 @@ export async function POST(request: Request) {
       if (typeof token !== "string") return reply({ error: "Review the file before importing." }, 422);
       const preview = verifyPreview(token, workspace);
       const selected = await parseContactFile(file, preview.options.sheet);
-      return reply(await confirmContactImport(workspace, selected, preview));
+      const { receipt, created } = await confirmContactImport(workspace, selected, preview);
+      if (created) notifyWorkspace(workspace.organizationId, { category: "imports", id: receipt.batchId });
+      return reply(receipt);
     }
     return reply({ error: "Choose a valid import step." }, 400);
   } catch (error) {

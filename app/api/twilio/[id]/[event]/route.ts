@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { calls } from "@/db/schema";
+import { notifyWorkspace } from "@/features/notifications/server";
 import { callback, twilioConfig, validCallback } from "@/features/campaigns/twilio";
 import { readBody } from "@/features/voice/server";
 
@@ -32,15 +33,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const status = terminal.safeParse(form.get("CallStatus")).data;
       if (!status) return false;
       const duration = form.get("CallDuration") ?? "";
+      const result = status === "completed" ? "completed" : status === "canceled" ? "cancelled" : "failed";
       await tx.update(calls).set({ externalCallId: sid, endedAt: new Date(),
         duration: /^\d{1,4}$/.test(duration) ? Number(duration) : null,
-        status: status === "completed" ? "completed" : status === "canceled" ? "cancelled" : "failed",
+        status: result,
         outcome: call.outcome === "IVR confirmed" ? call.outcome : "IVR · " + status,
       }).where(target);
+      return { organizationId: call.organization, result } as const;
     }
     return true;
   });
   if (!found) return new Response(null, { status: 404 });
+  if (typeof found === "object") notifyWorkspace(found.organizationId, { category: "calls", id, kind: "ivr", result: found.result });
   if (event === "status") return new Response(null, { status: 204 });
   return new Response("<Response><Say>" + (confirmed ? "Test confirmed." : "Test ended.") + "</Say><Hangup/></Response>",
     { headers: { "content-type": "text/xml" } });

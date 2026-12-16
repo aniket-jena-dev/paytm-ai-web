@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { calls, campaigns, leads, member, organization } from "@/db/schema";
 import { voiceEligibility } from "@/features/leads/audience";
+import { notifyWorkspace } from "@/features/notifications/server";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { hasWorkspacePermission } from "@/lib/workspace-permissions";
 import { dialOnce, twilioConfig } from "./twilio";
@@ -47,13 +48,16 @@ export async function testPersonalNumber(campaignId: string, confirm: boolean) {
     .where(and(eq(leads.id, reservation.leadId), eq(leads.organizationId, organizationId), isNull(leads.deletedAt),
       eq(leads.phone, config.TWILIO_TEST_TO), eq(voiceEligibility(organizationId), "eligible")));
   if (!hasWorkspacePermission(eligible?.role, "voice:manage")) {
-    await db.update(calls).set({ status: "cancelled", outcome: "Test no longer eligible", endedAt: new Date() }).where(row);
+    const [cancelled] = await db.update(calls).set({ status: "cancelled", outcome: "Test no longer eligible", endedAt: new Date() })
+      .where(row).returning({ id: calls.id });
+    if (cancelled) notifyWorkspace(organizationId, { category: "calls", id: cancelled.id, kind: "ivr", result: "cancelled" });
     return "Test blocked by current permissions, exclusions or time window.";
   }
   try {
     const sid = await dialOnce(config, reservation.id);
-    await db.update(calls).set(sid ? { externalCallId: sid } :
-      { status: "failed", outcome: "Twilio rejected the request", endedAt: new Date() }).where(row);
+    const [updated] = await db.update(calls).set(sid ? { externalCallId: sid } :
+      { status: "failed", outcome: "Twilio rejected the request", endedAt: new Date() }).where(row).returning({ id: calls.id });
+    if (updated && !sid) notifyWorkspace(organizationId, { category: "calls", id: updated.id, kind: "ivr", result: "failed" });
     return sid ? "Test submitted. Check Calls for the final result." : "Twilio rejected the test.";
   } catch {
     await db.update(calls).set({ status: "unknown", outcome: "Dispatch unconfirmed. Verify in Twilio." }).where(row);

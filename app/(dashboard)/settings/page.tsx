@@ -7,6 +7,8 @@ import { WorkspaceEmpty } from "@/components/workspace-empty";
 import { readWorkspaceSettings } from "@/features/settings/data";
 import { RenameWorkspace } from "@/features/settings/forms";
 import { WorkspaceControls } from "@/features/settings/workspace-controls";
+import { NotificationSettings } from "@/features/notifications/settings";
+import { vapid } from "@/features/notifications/transport";
 import { canAccess, memberControls } from "@/lib/workspace-policy";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { hasWorkspacePermission, roleLabels, workspaceRoles, type WorkspacePermission } from "@/lib/workspace-permissions";
@@ -55,6 +57,8 @@ async function SettingsContent() {
           </dl>
         </CardContent>
       </Card>
+      <NotificationSettings key={access.organizationId} organizationId={access.organizationId}
+        publicKey={vapid()?.publicKey} />
       {access.role === "owner" && <Card>
         <CardHeader>
           <CardTitle><h2>Workspace controls</h2></CardTitle>

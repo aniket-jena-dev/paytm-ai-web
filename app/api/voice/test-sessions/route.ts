@@ -2,6 +2,7 @@ import { and, eq, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { agents, calls } from "@/db/schema";
+import { notifyWorkspace } from "@/features/notifications/server";
 import { findAgent, savedConfig, stillAdmin } from "@/features/voice/agents";
 import { terminalStatuses, voiceConnection, voiceRehearsal } from "@/features/voice/contract";
 import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
@@ -79,9 +80,10 @@ export async function POST(request: Request) {
   }
 }
 
-function failProvisioning(callId: string, outcome: string) {
-  return db.update(calls).set({ status: "failed", endedAt: new Date(), outcome })
-    .where(and(eq(calls.id, callId), eq(calls.status, "connecting")));
+async function failProvisioning(callId: string, outcome: string) {
+  const [failed] = await db.update(calls).set({ status: "failed", endedAt: new Date(), outcome })
+    .where(and(eq(calls.id, callId), eq(calls.status, "connecting"))).returning({ organizationId: calls.organizationId });
+  if (failed) notifyWorkspace(failed.organizationId, { category: "calls", id: callId, kind: "browser", result: "failed" });
 }
 
 export async function DELETE(request: Request) {
