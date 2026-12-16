@@ -86,15 +86,19 @@ try {
     [org.id],
   );
   await db.query(
-    "insert into conversions (organization_id, lead_id, type, verification_status) values ($1, $2, 'demo', 'verified')",
+    "insert into conversions (organization_id, lead_id, type, verification_status) values ($1, $2, 'demo', 'verified'), ($1, $2, 'repeat', 'verified')",
     [org.id, eligible.id],
   );
   await db.query("insert into campaigns (organization_id, name, status) values ($1, 'Live Fixture', 'active')", [org.id]);
+  await db.query("insert into campaigns (organization_id, name, status) values ($1, 'Paused fixture', 'preview_paused')", [org.id]);
+  await db.query("insert into leads (organization_id, first_name, created_at) values ($1, 'Future Fixture', now() + interval '1 day')", [org.id]);
 
   const week = await (await first.request("/overview?period=7")).text();
   assert.match(week, /Riya Demo/);
   assert.match(week, /1 of 1 non-sample leads/);
   assert.match(week, /Active campaigns now/);
+  assert.match(week.replaceAll("<!-- -->", ""), /Dry runs · 0 running · 1 paused/);
+  assert.doesNotMatch(week, /Future Fixture/);
   assert.doesNotMatch(week, /Older Fixture/);
   const month = await (await first.request("/overview?period=30")).text();
   assert(/1 of 2 non-sample leads/.test(month), "The 30-day cohort must include the older fixture");

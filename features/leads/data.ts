@@ -42,20 +42,33 @@ export async function getLeadPage(requestedPage: number, filters: AudienceFilter
   }).from(leads).where(where).orderBy(order, sql`${leads.id} desc nulls last`).limit(pageSize).offset((page - 1) * pageSize);
   const values = (column: typeof leads.status | typeof leads.productInterest | typeof leads.acquisitionSource) =>
     sql<string[]>`coalesce(array_agg(distinct ${column} order by ${column}) filter (where ${column} <> ''), '{}')`;
-  const target = Math.min(requestedPage, 1000000);
-  const [[options], batches, attributed, [counts], requested] = await Promise.all([
-    db.select({ stages: values(leads.status), products: values(leads.productInterest),
-      sources: values(leads.acquisitionSource) }).from(leads).where(scope),
+  const facets = { stages: values(leads.status), products: values(leads.productInterest), sources: values(leads.acquisitionSource) };
+  const totals = {
+    total: count(),
+    // With an eligibility filter every matching row already has the same result.
+    ready: filters.voice ? (filters.voice === "eligible" ? count() : sql<number>`0`)
+      : sql<number>`count(*) filter (where ${eligible} = 'eligible')::int`,
+    imported: sql<number>`count(*) filter (where ${leads.acquisitionSource} = 'file_import')::int`,
+  };
+  const target = Math.max(1, Math.min(requestedPage, 1000000));
+  // Reuse the aggregate scan for an unfiltered directory. Filtered results
+  // still need workspace-wide options so every filter remains selectable.
+  const summary = Object.keys(filters).length
+    ? Promise.all([db.select(facets).from(leads).where(scope), db.select(totals).from(leads).where(where)])
+      .then(([[options], [counts]]) => ({ ...options, counts }))
+    : db.select({ ...facets, ...totals }).from(leads).where(scope)
+      .then(([{ stages, products, sources, ...counts }]) => ({ stages, products, sources, counts }));
+  const [{ counts, ...options }, batches, attributed, requested] = await Promise.all([
+    summary,
     db.select({ id: contactImports.id, name: contactImports.filename, createdAt: contactImports.createdAt })
-      .from(contactImports).where(eq(contactImports.organizationId, organizationId)).orderBy(desc(contactImports.createdAt)).limit(100),
+      .from(contactImports).where(eq(contactImports.organizationId, organizationId))
+      .orderBy(...(filters.batch ? [desc(eq(contactImports.id, filters.batch))] : []), desc(contactImports.createdAt)).limit(100),
     db.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
       .where(eq(campaigns.organizationId, organizationId)).orderBy(asc(campaigns.name)),
-    db.select({ total: count(), ready: sql<number>`count(*) filter (where ${eligible} = 'eligible')::int`,
-      imported: sql<number>`count(*) filter (where ${leads.acquisitionSource} = 'file_import')::int` }).from(leads).where(where),
     loadPage(target),
   ]);
   const pageCount = Math.max(1, Math.ceil(counts.total / pageSize));
-  const page = Math.min(requestedPage, pageCount);
+  const page = Math.min(target, pageCount);
   const records = page === target ? requested : await loadPage(page);
   return { pageCount, page, records, counts, ...options, batches, attributed };
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, campaigns, conversions, leads } from "@/db/schema";
 import { getWorkspaceAccess } from "@/lib/authorization";
@@ -11,31 +11,43 @@ export async function getOverview(days: number) {
   const access = await getWorkspaceAccess();
   if (!access?.active) return null;
   const organizationId = access.active.id;
-  const since = new Date(Date.now() - days * 86_400_000);
-  const cohort = and(eq(leads.organizationId, organizationId), isNull(leads.deletedAt), gte(leads.createdAt, since));
-  const [stages, recent, callCount, campaignCount, received] = await Promise.all([
+  const now = new Date();
+  const since = new Date(now.getTime() - days * 86_400_000);
+  const cohort = and(eq(leads.organizationId, organizationId), isNull(leads.deletedAt),
+    gte(leads.createdAt, since), lte(leads.createdAt, now));
+  // Aggregate before joining. Multiple conversion events for a lead must
+  // never multiply pipeline counts or push the verified rate past 100%.
+  const events = db.select({
+    leadId: conversions.leadId,
+    verified: sql<boolean>`bool_or(${conversions.verificationStatus} = 'verified')`.as("verified"),
+    simulated: sql<boolean>`bool_or(${conversions.verificationStatus} = 'simulated')`.as("simulated"),
+  }).from(conversions).where(and(eq(conversions.organizationId, organizationId),
+    inArray(conversions.verificationStatus, ["verified", "simulated"]),
+    gte(conversions.createdAt, since), lte(conversions.createdAt, now),
+  )).groupBy(conversions.leadId).as("events");
+  const [stages, recent, [activity]] = await Promise.all([
     db.select({ status: leads.status, total: count(),
       realTotal: sql<number>`count(*) filter (where not (${sampleLead}))::integer`,
-    }).from(leads).where(cohort).groupBy(leads.status),
-    db.select(leadSummary).from(leads).where(cohort).orderBy(desc(leads.createdAt), desc(leads.id)).limit(6),
-    db.$count(calls, and(eq(calls.organizationId, organizationId), eq(calls.kind, "production"), eq(calls.status, "completed"), gte(calls.endedAt, since), sql`not (${simulatedCall})`)),
-    db.$count(campaigns, and(eq(campaigns.organizationId, organizationId), eq(campaigns.status, "active"))),
+      verified: sql<number>`count(*) filter (where ${events.verified} and not (${sampleLead}))::integer`,
+      simulated: sql<number>`count(*) filter (where ${events.simulated})::integer`,
+    }).from(leads).leftJoin(events, eq(events.leadId, leads.id)).where(cohort).groupBy(leads.status),
+    db.select(leadSummary).from(leads).where(cohort)
+      .orderBy(sql`${leads.createdAt} desc nulls last`, sql`${leads.id} desc nulls last`).limit(6),
     db.select({
-      kind: conversions.verificationStatus,
-      total: sql<number>`count(distinct ${conversions.leadId})::integer`,
-    }).from(conversions).innerJoin(leads, eq(conversions.leadId, leads.id)).where(
-      and(cohort, eq(conversions.organizationId, organizationId), gte(conversions.createdAt, since),
-        sql`(${conversions.verificationStatus} <> 'verified' or not (${sampleLead}))`),
-    ).groupBy(conversions.verificationStatus),
+      callCount: db.$count(calls, and(eq(calls.organizationId, organizationId), eq(calls.kind, "production"),
+        eq(calls.status, "completed"), gte(calls.endedAt, since), lte(calls.endedAt, now), sql`not (${simulatedCall})`)),
+      campaignCount: sql<number>`count(*) filter (where ${campaigns.status} = 'active')::int`,
+      running: sql<number>`count(*) filter (where ${campaigns.status} = 'preview_running')::int`,
+      paused: sql<number>`count(*) filter (where ${campaigns.status} = 'preview_paused')::int`,
+    }).from(campaigns).where(eq(campaigns.organizationId, organizationId)),
   ]);
   return {
     stages,
     recent,
-    callCount,
-    campaignCount,
+    ...activity,
     total: stages.reduce((sum, stage) => sum + stage.total, 0),
     realTotal: stages.reduce((sum, stage) => sum + stage.realTotal, 0),
-    verified: received.find(({ kind }) => kind === "verified")?.total ?? 0,
-    simulated: received.find(({ kind }) => kind === "simulated")?.total ?? 0,
+    verified: stages.reduce((sum, stage) => sum + stage.verified, 0),
+    simulated: stages.reduce((sum, stage) => sum + stage.simulated, 0),
   };
 }

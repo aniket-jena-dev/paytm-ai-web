@@ -76,7 +76,9 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
       <div className="overview-metrics">
         <section aria-label={`Results for the last ${days} days`}>
           <dl className="metric-strip">
-            <div><dt>Completed calls</dt><dd><MetricValue value={data.callCount} /></dd></div>
+            <div><dt>Completed calls</dt><dd><MetricValue value={data.callCount} /></dd>
+              <dd className="metric-detail">Excludes tests and simulations</dd>
+            </div>
             <div>
               <dt>Verified conversion rate</dt><dd>{verifiedRate}</dd>
               <dd className="metric-detail">
@@ -88,7 +90,11 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
         </section>
         <section aria-label="Live workspace snapshot">
           <dl className="metric-strip snapshot">
-            <div><dt>Active campaigns now</dt><dd><MetricValue value={data.campaignCount} /></dd></div>
+            <div><dt>Active campaigns now</dt><dd><MetricValue value={data.campaignCount} /></dd>
+              <dd className="metric-detail">
+                <Link className="lead-link" href="/campaigns">Dry runs · {countFormat.format(data.running)} running · {countFormat.format(data.paused)} paused</Link>
+              </dd>
+            </div>
           </dl>
         </section>
       </div>

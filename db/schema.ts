@@ -58,7 +58,7 @@ export const session = pgTable("session", {
     () => organization.id,
     { onDelete: "set null" },
   ),
-}).enableRLS();
+}, (t) => [index("session_user_workspace_idx").on(t.userId, t.activeOrganizationId)]).enableRLS();
 export const account = pgTable("account", {
   id: id(),
   accountId: text("account_id").notNull(),
@@ -79,7 +79,7 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: created(),
   updatedAt: updated(),
-}).enableRLS();
+}, (t) => [index("account_user_idx").on(t.userId)]).enableRLS();
 export const verification = pgTable("verification", {
   id: id(),
   identifier: text("identifier").notNull(),
@@ -87,7 +87,7 @@ export const verification = pgTable("verification", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: created(),
   updatedAt: updated(),
-}).enableRLS();
+}, (t) => [index("verification_identifier_idx").on(t.identifier)]).enableRLS();
 export const member = pgTable(
   "member",
   {
@@ -331,6 +331,7 @@ export const campaignPreviewLeads = pgTable(
     ),
     index("preview_lead_idx").on(t.organizationId, t.leadId),
     index("preview_progress_idx").on(t.organizationId, t.campaignId, t.result),
+    index("preview_pending_idx").on(t.organizationId, t.campaignId, t.id).where(sql`${t.result} is null`),
     foreignKey({
       name: "preview_campaign_tenant_fk",
       columns: [t.organizationId, t.campaignId],
@@ -464,6 +465,7 @@ export const calls = pgTable(
     index("calls_recent_idx").on(t.organizationId, sql`coalesce(${t.startedAt}, ${t.endedAt}, ((${t.testExpiresAt} at time zone 'UTC') - interval '15 minutes') at time zone 'UTC') desc nulls last`, t.id.desc()),
     index("calls_org_ended_idx").on(t.organizationId, t.endedAt),
     index("calls_lead_time_idx").on(t.organizationId, t.leadId, t.startedAt),
+    index("calls_simulation_idx").on(t.organizationId, t.campaignId, t.leadId).where(sql`${t.kind} = 'phone_test'`),
     uniqueIndex("calls_share_digest_idx").on(t.shareDigest).where(sql`${t.shareDigest} is not null`),
   ],
 ).enableRLS();

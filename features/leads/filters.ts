@@ -1,10 +1,11 @@
 import { z } from "zod";
 
+const filterText = (limit: number) => z.string().trim().min(1).max(limit).refine(value => !value.includes("\0")).optional();
 const filterFields = z.strictObject({
-  q: z.string().trim().min(1).max(160).optional(),
-  stage: z.string().trim().min(1).max(120).optional(),
-  product: z.string().trim().min(1).max(120).optional(),
-  source: z.string().trim().min(1).max(120).optional(),
+  q: filterText(160),
+  stage: filterText(120),
+  product: filterText(120),
+  source: filterText(120),
   voice: z.enum(["eligible", "no_voice_consent", "missing_phone", "opted_out"]).optional(),
   batch: z.uuid().optional(),
   campaign: z.uuid().optional(),
