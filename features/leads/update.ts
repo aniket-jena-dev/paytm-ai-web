@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -13,7 +13,7 @@ const text = (max: number) => z.string().trim().max(max).refine(value => !value.
 const change = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("note"), note: text(2000).min(1) }),
   z.object({ kind: z.literal("profile"), stage: text(120).min(1), substage: text(100), owner: z.union([z.uuid(), z.literal("")]),
-    email: z.union([z.email().max(254), z.literal("")]), version: z.iso.datetime() }),
+    email: z.string().trim().pipe(z.union([z.email().max(254), z.literal("")])), version: z.iso.datetime() }),
 ]);
 
 export async function updateLead(id: string, form: FormData) {
@@ -26,11 +26,16 @@ export async function updateLead(id: string, form: FormData) {
   try {
     const error = await db.transaction(async tx => {
       const [locked] = await tx.select({ metadata: organization.metadata }).from(organization).where(eq(organization.id, organizationId)).for("update");
+      const memberIds = data.kind === "profile" && data.owner ? [actor.id, data.owner] : [actor.id];
       const members = await tx.select({ id: member.userId, role: member.role, name: user.name }).from(member)
-        .innerJoin(user, eq(member.userId, user.id)).where(eq(member.organizationId, organizationId));
+        .innerJoin(user, eq(member.userId, user.id))
+        .where(and(eq(member.organizationId, organizationId), inArray(member.userId, memberIds)));
       if (!locked || !canAccess(members.find(m => m.id === actor.id)?.role, "leads:edit", readPolicy(locked.metadata))) return "Permission denied.";
       const scope = and(eq(leads.organizationId, organizationId), eq(leads.id, id), isNull(leads.deletedAt));
-      const [lead] = await tx.select().from(leads).where(scope).for("update");
+      const [lead] = await tx.select({
+        status: leads.status, substage: leads.substage, assignedUserId: leads.assignedUserId,
+        email: leads.email, updatedAt: leads.updatedAt,
+      }).from(leads).where(scope).for("update");
       if (!lead) return "Lead unavailable.";
       const rows: { kind: string; detail: string }[] = [];
       if (data.kind === "note") rows.push({ kind: "note", detail: data.note });
@@ -47,7 +52,7 @@ export async function updateLead(id: string, form: FormData) {
         const email = data.email.toLowerCase() || null;
         if (email !== lead.email) {
           if (email && (await tx.select({ id: leads.id }).from(leads).where(and(eq(leads.organizationId, organizationId),
-            ne(leads.id, id), isNull(leads.deletedAt), sql`lower(${leads.email}) = ${email}`)).limit(1)).length) return "Another lead already uses this email.";
+            ne(leads.id, id), isNull(leads.deletedAt), sql`lower(btrim(${leads.email})) = ${email}`)).limit(1)).length) return "Another lead already uses this email.";
           rows.push({ kind: "contact", detail: email ? "Email updated" : "Email removed" });
         }
         if (!rows.length) return "";

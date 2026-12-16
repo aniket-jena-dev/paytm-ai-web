@@ -4,14 +4,15 @@ import { z } from "zod";
 export const campaignProducts = ["demat", "digital_gold", "digital_silver", "stocks", "mutual_funds"] as const;
 
 export const campaignDraft = z.strictObject({
-  requestId: z.uuid(),
+  requestId: z.uuid().toLowerCase(),
   name: z.string().trim().min(1, "Enter a campaign name.").max(100),
   description: z.string().trim().max(1000).nullable().optional(),
   product: z.enum(campaignProducts).nullable(),
   restrictToImports: z.boolean(),
   audienceFilters: audienceFilters.optional(),
-  agentRevisionId: z.uuid(),
-});
+  agentRevisionId: z.uuid().toLowerCase(),
+}).refine(draft => ![draft.name, draft.description, ...Object.values(draft.audienceFilters ?? {})]
+  .some(value => value?.includes("\0")), "Remove invalid characters from the campaign or its filters.");
 
 export type CampaignDraft = z.infer<typeof campaignDraft>;
 

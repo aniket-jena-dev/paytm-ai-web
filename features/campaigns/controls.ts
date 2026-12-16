@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calls, campaigns, campaignPreviewLeads as recipients, leads, member, organization } from "@/db/schema";
 import { voiceEligibility } from "@/features/leads/audience";
@@ -45,7 +45,11 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
       const [existing] = await tx.select({ id: calls.id, outcome: calls.outcome }).from(calls).where(and(
         eq(calls.organizationId, organizationId), eq(calls.kind, "phone_test"),
         eq(calls.campaignId, campaign.id), eq(calls.leadId, command.leadId)));
-      if (existing) return existing;
+      const outcome = "Simulated · " + command.outcome.replace("_", " ");
+      if (existing) {
+        if (existing.outcome !== outcome) throw new CampaignError("This contact already has a different simulation result.");
+        return existing;
+      }
       const [eligible] = await tx.select({ id: leads.id }).from(recipients)
         .innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
         .where(and(eq(recipients.organizationId, organizationId), eq(recipients.campaignId, campaign.id),
@@ -56,7 +60,7 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
         organizationId, agentId: campaign.agentId, campaignId: campaign.id, leadId: eligible.id,
         direction: "outbound", kind: "phone_test", startedAt: now, endedAt: now,
         status: command.outcome === "answered" ? "completed" : "failed",
-        outcome: "Simulated · " + command.outcome.replace("_", " "),
+        outcome,
         extractedData: { simulated: true, agentRevisionId: campaign.agentRevisionId, operatorId: userId },
       }).returning({ id: calls.id, outcome: calls.outcome });
       return result;
@@ -82,9 +86,8 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
         const selection = tx.select({
           organizationId: leads.organizationId, campaignId: sql<string>`${campaign.id}::uuid`.as("campaign_id"), leadId: leads.id,
         }).from(leads).where(campaignScope(organizationId, campaign));
-        await tx.execute(sql`insert into ${recipients} (organization_id, campaign_id, lead_id) ${selection}`);
-        const [first] = await tx.select({ id: recipients.id }).from(recipients).where(queue).limit(1);
-        if (!first) throw new CampaignError("No leads match this audience.");
+        const snapshot = await tx.execute(sql`insert into ${recipients} (organization_id, campaign_id, lead_id) ${selection}`);
+        if (!snapshot.rowCount) throw new CampaignError("No leads match this audience.");
         status = "preview_running";
       } else if (command.action === "resume") {
         if (status !== "preview_paused") throw new CampaignError("Only a paused dry run can be resumed.");
@@ -92,17 +95,23 @@ export async function applyCampaignCommand(organizationId: string, userId: strin
       } else {
         if (status !== "preview_running") throw new CampaignError("Start or resume the dry run first.");
         if (startsAt && startsAt > now) throw new CampaignError("The time window has not opened.");
-        const pending = and(queue, isNull(recipients.result));
-        const rows = await tx.select({ id: recipients.id,
-          result: sql<string>`case when ${leads.deletedAt} is not null then 'archived' else ${voiceEligibility(organizationId)} end`,
-        }).from(recipients).innerJoin(leads, and(eq(leads.organizationId, organizationId), eq(leads.id, recipients.leadId)))
-          .where(pending).orderBy(asc(recipients.id)).limit(previewBatchSize + 1);
-        const batch = rows.slice(0, previewBatchSize);
-        for (const result of new Set(batch.map((row) => row.result))) {
-          await tx.update(recipients).set({ result }).where(and(pending,
-            inArray(recipients.id, batch.filter((row) => row.result === result).map((row) => row.id))));
-        }
-        if (rows.length <= previewBatchSize) status = "preview_completed";
+        // Read one extra ID to detect the final batch. Evaluate eligibility only
+        // for the rows being checked, and update all outcomes in one round trip.
+        const pending = tx.select({ id: recipients.id }).from(recipients)
+          .where(and(queue, isNull(recipients.result))).orderBy(asc(recipients.id)).limit(previewBatchSize + 1);
+        const batch = await tx.execute<{ remaining: number }>(sql`
+          with pending as (${pending}), checked as (
+            update ${recipients}
+            set result = case when ${leads.deletedAt} is not null then 'archived' else ${voiceEligibility(organizationId)} end
+            from ${leads}
+            where ${queue} and ${recipients.result} is null
+              and ${leads.organizationId} = ${organizationId} and ${leads.id} = ${recipients.leadId}
+              and ${recipients.id} in (select id from pending order by id limit ${previewBatchSize})
+            returning ${recipients.id}
+          )
+          select ((select count(*) from pending) - (select count(*) from checked))::int as remaining
+        `);
+        if (!batch.rows[0].remaining) status = "preview_completed";
       }
     }
     await tx.update(campaigns).set({ status, startsAt, endsAt, controlVersion: command.version + 1, updatedAt: now }).where(scope);

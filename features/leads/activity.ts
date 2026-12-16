@@ -5,9 +5,11 @@ import { agents, calls, campaigns, conversions, doNotCall, leadActivities, membe
 import { browserRecordingKey, callTranscript } from "@/features/voice/contract";
 import { simulatedCall } from "@/features/voice/call-records";
 
-export function workspaceOwners(organizationId: string) {
+export async function workspaceOwners(organizationId: string, assignedUserId?: string | null) {
+  if (assignedUserId === null) return [];
   return db.select({ id: user.id, name: user.name }).from(member)
-    .innerJoin(user, eq(member.userId, user.id)).where(eq(member.organizationId, organizationId)).orderBy(asc(user.name));
+    .innerJoin(user, eq(member.userId, user.id)).where(and(eq(member.organizationId, organizationId),
+      assignedUserId === undefined ? undefined : eq(member.userId, assignedUserId))).orderBy(asc(user.name), asc(user.id));
 }
 
 export async function leadHistory(organizationId: string, lead: { id: string; createdAt: Date; phone: string | null; source: string | null },

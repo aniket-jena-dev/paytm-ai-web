@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isDeepStrictEqual } from "node:util";
 import { creationId } from "@/lib/creation-id";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -51,21 +52,31 @@ export async function createCampaignDraft(organizationId: string, userId: string
     if (!actor || !locked || !canAccess(actor.role, "campaigns:manage", readPolicy(locked.metadata))) return { status: "forbidden" } as const;
 
     const id = creationId(organizationId, userId, input.requestId);
-    const [saved] = await tx.select({ id: campaigns.id }).from(campaigns)
-      .where(and(eq(campaigns.organizationId, organizationId), eq(campaigns.id, id)));
-    if (saved) return { status: "created", id } as const;
     const [revision] = await tx.select({ id: agentRevisions.id, agentId: agentRevisions.agentId })
       .from(agentRevisions).where(and(
         eq(agentRevisions.organizationId, organizationId), eq(agentRevisions.id, input.agentRevisionId),
       ));
     if (!revision) return { status: "unknown_revision" } as const;
 
+    const fields = {
+      name: input.name, description: input.description || null, product: input.product,
+      restrictToImports: input.restrictToImports, audienceFilters: input.audienceFilters ?? null,
+      agentRevisionId: revision.id,
+    };
     const [draft] = await tx.insert(campaigns).values({
-      id, organizationId, name: input.name, description: input.description || null,
-      product: input.product, status: "draft", restrictToImports: input.restrictToImports,
-      audienceFilters: input.audienceFilters, agentId: revision.agentId, agentRevisionId: revision.id,
-    }).returning({ id: campaigns.id });
-    return { status: "created", id: draft.id } as const;
+      id, organizationId, status: "draft", agentId: revision.agentId, ...fields,
+    }).onConflictDoNothing({ target: campaigns.id }).returning({ id: campaigns.id });
+    if (draft) return { status: "created", id } as const;
+
+    // A retry can return a previous result only if all submitted fields agree.
+    // JSONB can reorder filter keys, so comparing serialized strings is unsafe.
+    const [saved] = await tx.select({
+      name: campaigns.name, description: campaigns.description, product: campaigns.product,
+      restrictToImports: campaigns.restrictToImports, audienceFilters: campaigns.audienceFilters,
+      agentRevisionId: campaigns.agentRevisionId,
+    }).from(campaigns).where(and(eq(campaigns.organizationId, organizationId), eq(campaigns.id, id)));
+    if (!isDeepStrictEqual(saved, fields)) return { status: "conflict" } as const;
+    return { status: "created", id } as const;
   });
 }
 

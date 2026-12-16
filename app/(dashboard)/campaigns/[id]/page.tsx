@@ -165,7 +165,7 @@ async function AudiencePreview({ organizationId, campaign }: { organizationId: s
   return (
     <Card>
       <CardHeader>
-        <CardTitle><h2 id="campaign-audience">Audience preview</h2></CardTitle>
+        <CardTitle><h2 id={"campaign-audience-" + campaign.id}>Audience preview</h2></CardTitle>
         <CardDescription>The dry run checks for a valid phone number and workspace opt-outs. Live dialing uses separate telecom checks.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -187,7 +187,7 @@ async function AudiencePreview({ organizationId, campaign }: { organizationId: s
           <WorkspaceEmpty icon={<Users weight="duotone" aria-hidden="true" />} title="No matching leads"
             description="When a lead matches the campaign’s product and contact source, it appears here." />
         ) : (
-          <Table aria-labelledby="campaign-audience">
+          <Table aria-labelledby={"campaign-audience-" + campaign.id}>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Lead</TableHead>

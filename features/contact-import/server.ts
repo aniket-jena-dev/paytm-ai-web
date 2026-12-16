@@ -8,7 +8,7 @@ import { contactImports, leads, member, organization } from "@/db/schema";
 import { getServerEnvironment } from "@/lib/env";
 import { canAccess, readPolicy } from "@/lib/workspace-policy";
 import { ImportError, importOptions, type ContactFile, type ImportOptions, type ImportReceipt, type ReviewedRow } from "./contract";
-import { lookupKeys, normalizeRows, reviewRows, summarize } from "./review";
+import { prepareImport, reviewRows, summarize } from "./review";
 
 const PREVIEW_LIFETIME_MS = 30 * 60_000;
 const MAX_MATCH_ROWS = 5_000;
@@ -69,9 +69,8 @@ export function recentContactImports(organizationId: string) {
     .orderBy(desc(contactImports.createdAt), desc(contactImports.id)).limit(5);
 }
 
-async function classify(connection: Pick<typeof db, "select">, workspaceId: string, file: ContactFile, options: ImportOptions) {
-  const rows = normalizeRows(file, options);
-  const keys = lookupKeys(rows, options.country);
+async function classify(connection: Pick<typeof db, "select">, workspaceId: string, prepared: ReturnType<typeof prepareImport>) {
+  const { rows, keys, country } = prepared;
   if (!keys.phones.length && !keys.emails.length) return rows;
 
   const matches = await connection.select({
@@ -88,7 +87,7 @@ async function classify(connection: Pick<typeof db, "select">, workspaceId: stri
   )).limit(MAX_MATCH_ROWS + 1);
 
   if (matches.length > MAX_MATCH_ROWS) throw new ImportError("Too many existing contacts match this file. Import a smaller group.");
-  return reviewRows(rows, matches, options.country);
+  return reviewRows(rows, matches, country);
 }
 
 const fingerprintReview = (rows: ReviewedRow[]) => sha(JSON.stringify(
@@ -96,7 +95,7 @@ const fingerprintReview = (rows: ReviewedRow[]) => sha(JSON.stringify(
 ));
 
 export async function createContactPreview(workspace: Workspace, file: ContactFile, options: ImportOptions) {
-  const rows = await classify(db, workspace.organizationId, file, options);
+  const rows = await classify(db, workspace.organizationId, prepareImport(file, options));
   return {
     token: signPreview({
       batchId: randomUUID(), expires: Date.now() + PREVIEW_LIFETIME_MS, organizationId: workspace.organizationId,
@@ -114,6 +113,9 @@ export async function confirmContactImport(workspace: Workspace, file: ContactFi
     throw new StaleImportError("This file differs from the reviewed version. Create a new preview.");
   }
 
+  // Only the workspace lookup and write need serialization. Parse, normalize
+  // and build lookup keys before waiting for a database connection or lock.
+  const prepared = prepareImport(file, preview.options);
   return db.transaction(async (tx) => {
     // Serialize imports within this tenant so concurrent confirmations see earlier inserts.
     const [locked] = await tx.select({ metadata: organization.metadata }).from(organization).where(eq(organization.id, organizationId)).for("update");
@@ -134,7 +136,7 @@ export async function confirmContactImport(workspace: Workspace, file: ContactFi
       batchId: existing.batchId, imported: existing.imported, duplicate: existing.duplicated, review: existing.review,
     };
 
-    const rows = await classify(tx, organizationId, file, preview.options);
+    const rows = await classify(tx, organizationId, prepared);
     if (fingerprintReview(rows) !== preview.reviewHash) {
       throw new StaleImportError("Workspace contacts changed after this preview. Review the file again before importing.");
     }

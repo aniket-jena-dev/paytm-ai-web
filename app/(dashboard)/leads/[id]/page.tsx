@@ -33,7 +33,8 @@ async function LeadDetails({ params, searchParams }: Props) {
   const operator = canAccess(access.role, "leads:edit", access.policy);
   const artifacts = canAccess(access.role, "calls:artifacts", access.policy);
   const [members, history] = await Promise.all([
-    workspaceOwners(access.organizationId), leadHistory(access.organizationId, lead, artifacts, activity, page),
+    workspaceOwners(access.organizationId, operator ? undefined : lead.assignedUserId),
+    leadHistory(access.organizationId, lead, artifacts, activity, page),
   ]);
   const owner = members.find(m => m.id === lead.assignedUserId);
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ");

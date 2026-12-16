@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useId, useState, useTransition, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -19,18 +19,21 @@ type Panel = {
 const indiaLocal = (iso: string | null) => iso ? new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16) : "";
 function instant(form: FormData, name: string) {
   const local = form.get(name);
-  return local ? new Date(String(local) + ":00+05:30").toISOString() : null;
+  return local ? new Date(String(local) + "+05:30").toISOString() : null;
 }
 type Action = Exclude<CampaignCommand["action"], "schedule" | "simulate">;
 
 export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRevision, progress }: Panel) {
   const router = useRouter();
+  const fields = useId();
   const [sending, setSending] = useState(false);
   const [refreshing, refresh] = useTransition();
   const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const [editedWindow, setEditedWindow] = useState<string>();
   const [notice, setNotice] = useState("");
   const editable = manager && ["draft", "preview_running", "preview_paused"].includes(status);
+  const windowKey = JSON.stringify([id, startsAt, endsAt]);
+  const dirty = editable && editedWindow === windowKey;
   const busy = sending || refreshing;
 
   async function submit(command: CampaignCommand) {
@@ -43,7 +46,7 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
         const data = await response.json();
         setError(data.error ?? "Could not update the campaign.");
       } else {
-        if (command.action === "schedule") setDirty(false);
+        if (command.action === "schedule") setEditedWindow(undefined);
         setNotice(command.action === "schedule" ? "Time window saved." : "Dry run updated.");
       }
       refresh(() => router.refresh());
@@ -53,7 +56,11 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void submit({ action: "schedule", id, version, startsAt: instant(form, "start"), endsAt: instant(form, "end") });
+    try {
+      void submit({ action: "schedule", id, version, startsAt: instant(form, "start"), endsAt: instant(form, "end") });
+    } catch {
+      setError("Check the start and end dates.");
+    }
   }
   function control(action: Action, label: string) {
     return <Button type="button" disabled={busy || (dirty && action !== "pause") || (action === "start" && !hasRevision)}
@@ -62,15 +69,16 @@ export function RunPanel({ id, status, version, startsAt, endsAt, manager, hasRe
   return <Card><CardHeader><CardTitle><h2>Campaign dry run</h2></CardTitle>
     <CardDescription>Starting saves the audience. Each batch checks phone format and current workspace opt-outs. No calls are placed.</CardDescription></CardHeader>
     <CardContent className="grid gap-4">
-      {editable && <form key={String(startsAt) + String(endsAt)} onSubmit={save} onReset={() => { setDirty(false); setError(""); }} onChange={event => {
+      {editable && <form key={windowKey} onSubmit={save} onReset={() => { setEditedWindow(undefined); setError(""); }} onChange={event => {
         const form = new FormData(event.currentTarget);
-        setDirty(form.get("start") !== indiaLocal(startsAt) || form.get("end") !== indiaLocal(endsAt));
+        const changed = form.get("start") !== indiaLocal(startsAt) || form.get("end") !== indiaLocal(endsAt);
+        setEditedWindow(changed ? windowKey : undefined);
       }} className="grid gap-3">
         <FieldGroup className="grid gap-3 sm:grid-cols-2">
-          <Field><FieldLabel htmlFor="window-start">Start time (IST)</FieldLabel>
-            <Input id="window-start" name="start" type="datetime-local" defaultValue={indiaLocal(startsAt)} /></Field>
-          <Field><FieldLabel htmlFor="window-end">End time (IST)</FieldLabel>
-            <Input id="window-end" name="end" type="datetime-local" defaultValue={indiaLocal(endsAt)} /></Field>
+          <Field><FieldLabel htmlFor={fields + "-start"}>Start time (IST)</FieldLabel>
+            <Input id={fields + "-start"} name="start" type="datetime-local" readOnly={busy} defaultValue={indiaLocal(startsAt)} /></Field>
+          <Field><FieldLabel htmlFor={fields + "-end"}>End time (IST)</FieldLabel>
+            <Input id={fields + "-end"} name="end" type="datetime-local" readOnly={busy} defaultValue={indiaLocal(endsAt)} /></Field>
         </FieldGroup><Button type="submit" disabled={busy || !dirty} variant="outline" className="justify-self-start">Save time window</Button>
         {dirty && <Button type="reset" variant="ghost" disabled={busy} className="justify-self-start">Discard changes</Button>}
       </form>}

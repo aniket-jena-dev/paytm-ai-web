@@ -7,6 +7,8 @@ import {
 export type ExistingContact = { id: string; phone: string | null; email: string | null; deletedAt: Date | null };
 
 const emailSchema = z.email().max(254);
+// Leave room for row numbers, dispositions and the signed preview token.
+const MAX_PREVIEW_VALUES_BYTES = 3 * 1024 * 1024;
 
 export function importCountries() {
   const labels = new Intl.DisplayNames("en", { type: "region" });
@@ -85,9 +87,11 @@ export function normalizeRows(file: ContactFile, options: ImportOptions): Review
 export function lookupKeys(rows: ReviewedRow[], defaultCountry: string) {
   const emails = new Set<string>();
   const phones = new Set<string>();
+  const seen = new Set<string>();
   for (const { contact } of rows) {
     if (contact?.email) emails.add(contact.email);
-    if (!contact?.phone) continue;
+    if (!contact?.phone || seen.has(contact.phone)) continue;
+    seen.add(contact.phone);
     const phone = normalizePhone(contact.phone, defaultCountry as CountryCode);
     if (!phone) continue;
     const digits = phone.number.slice(1);
@@ -99,6 +103,20 @@ export function lookupKeys(rows: ReviewedRow[], defaultCountry: string) {
     }
   }
   return { emails: [...emails], phones: [...phones] };
+}
+
+export function prepareImport(file: ContactFile, options: ImportOptions) {
+  const rows = normalizeRows(file, options);
+  // Shared worksheet strings and repeated metadata keys can make the JSON
+  // preview many times larger than the uploaded file, even with short values.
+  let bytes = 0;
+  for (const { name, phone, email, customFields } of rows) {
+    bytes += Buffer.byteLength(JSON.stringify({ name, phone, email, customFields }));
+    if (bytes > MAX_PREVIEW_VALUES_BYTES) {
+      throw new ImportError("This preview is too large. Deselect extra fields or split the file into smaller batches.");
+    }
+  }
+  return { rows, keys: lookupKeys(rows, options.country), country: options.country };
 }
 
 const differs = (a: string | null, b: string | null) => Boolean(a && b && a !== b);

@@ -3,13 +3,13 @@ import test from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { importOptions, suggestMapping } from "./contract";
 import { parseContactFile } from "./parse";
-import { lookupKeys, normalizeRows, reviewRows, summarize } from "./review";
+import { lookupKeys, normalizeRows, prepareImport, reviewRows, summarize } from "./review";
 
 const options = importOptions.parse({ sheet: 1, country: "IN", mapping: { name: 0, phone: 1, email: 2 } });
 
 const textFile = (rows: string) => new File(["\ufeffName,Phone,Email\n", rows], "fixture.csv");
 
-function workbook(cellReference = "B2") {
+function workbook(cellReference = "B2", repeatedRows = 0) {
   const sheet = (name: string, number: string, phoneCell: string) => `<?xml version="1.0"?>
     <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
       <sheetData>
@@ -34,7 +34,11 @@ function workbook(cellReference = "B2") {
       <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml" />
     </Relationships>`,
     "xl/worksheets/sheet1.xml": sheet("Demo One", "919876543210", "B2"),
-    "xl/worksheets/sheet2.xml": sheet("Demo Two", "919876543211", cellReference),
+    "xl/worksheets/sheet2.xml": sheet("Demo Two", "919876543211", cellReference)
+      .replace("</sheetData>", Array.from({ length: repeatedRows }, (_, i) =>
+        `<row r="${i + 3}">${Array.from("ABCDE", col => `<c r="${col}${i + 3}" t="s"><v>0</v></c>`).join("")}</row>`,
+      ).join("") + "</sheetData>"),
+    "xl/sharedStrings.xml": `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>${"x".repeat(2000)}</t></si></sst>`,
   };
   const bytes = zipSync(Object.fromEntries(Object.entries(xml).map(([path, contents]) => [path, strToU8(contents)])));
   return new File([Uint8Array.from(bytes)], "contact-fixture.xlsx");
@@ -55,6 +59,24 @@ test("lists workbook sheets and preserves the complete stored numeric phone valu
   const file = await parseContactFile(workbook(), 2);
   assert.deepEqual(file.sheets, ["January", "February"]);
   assert.deepEqual(file.rows[0], { number: 2, cells: ["Demo Two", "919876543211"] });
+});
+
+test("counts repeated Excel shared strings against the selected worksheet text budget", async () => {
+  const file = workbook("B2", 850);
+  assert(file.size < 100_000);
+  await assert.rejects(parseContactFile(file, 2), /too much text/i);
+});
+
+test("bounds preview JSON including repeated field labels and accepts a reduced mapping", async () => {
+  const labels = Array.from({ length: 30 }, (_, i) => "x".repeat(115) + i);
+  const row = ["Demo", "9876543210", "test@example.test", ...labels.map(() => "1")].join(",");
+  const csv = ["Name,Phone,Email," + labels.join(","), ...Array(1000).fill(row)].join("\n");
+  const file = await parseContactFile(new File([csv], "metadata.csv"), 1);
+  assert.throws(() => prepareImport(file, options), /preview is too large/i);
+  const trimmed = prepareImport(file, { ...options, ignored: labels.map((_, i) => i + 3) });
+  assert.equal(trimmed.rows.length, 1000);
+  assert.deepEqual(trimmed.keys.emails, ["test@example.test"]);
+  assert.deepEqual(trimmed.keys.phones, lookupKeys(trimmed.rows.slice(0, 1), "IN").phones);
 });
 
 test("reports invalid upload formats and rejects worksheet cells beyond the supported dimensions", async () => {

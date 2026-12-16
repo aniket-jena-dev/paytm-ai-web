@@ -12,10 +12,15 @@ export async function POST(request: Request) {
   const input = campaignDraft.safeParse(await readJson(request, 8 * 1024));
   if (!input.success) return problem("Check the campaign name, product, and published agent revision.", 400);
 
-  const result = await createCampaignDraft(access.organizationId, access.user.id, input.data);
-  if (result.status === "forbidden") return problem("Campaign management permission is required.", 403);
-  if (result.status === "unknown_revision") return problem("Choose a published agent revision from this workspace.", 404);
-  return Response.json({ id: result.id }, { status: 201 });
+  try {
+    const result = await createCampaignDraft(access.organizationId, access.user.id, input.data);
+    if (result.status === "forbidden") return problem("Campaign management permission is required.", 403);
+    if (result.status === "unknown_revision") return problem("Choose a published agent revision from this workspace.", 404);
+    if (result.status === "conflict") return problem("A different campaign was saved with this request. Reload before creating a new draft.", 409);
+    return Response.json({ id: result.id }, { status: 201 });
+  } catch {
+    return problem("Could not confirm the save. Retry the same draft to check its status.", 503);
+  }
 }
 
 export async function PATCH(request: Request) {

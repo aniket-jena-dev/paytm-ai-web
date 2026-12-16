@@ -102,10 +102,18 @@ export async function parseContactFile(file: File, selectedSheet: number, allowE
   const view = sheets[selectedSheet - 1];
   if (!view || sheets.length > MAX_SHEETS) throw new ImportError("Choose a sheet from this workbook.");
   if (view.data.length > MAX_IMPORT_ROWS + 1) throw new ImportError("The selected sheet exceeds 1,000 data rows.");
-  const rows = view.data.map(rowStrings);
-  if (rows.some((row) => row.length > MAX_COLUMNS || row.some((value) => value.length > MAX_CELL_LENGTH))) {
-    throw new ImportError("The selected sheet exceeds 60 columns or includes a cell longer than 2,000 characters.");
-  }
+  let textBytes = 0;
+  const rows = view.data.map((source) => {
+    const row = rowStrings(source);
+    if (row.length > MAX_COLUMNS || row.some((value) => value.length > MAX_CELL_LENGTH)) {
+      throw new ImportError("The selected sheet exceeds 60 columns or includes a cell longer than 2,000 characters.");
+    }
+    // The archive limit counts shared strings once. Count each reference
+    // before expanding metadata and formatting values for the preview.
+    for (const value of row) textBytes += Buffer.byteLength(value);
+    if (textBytes > MAX_EXPANDED_BYTES) throw new ImportError("This sheet contains too much text. Split it into smaller batches.");
+    return row;
+  });
 
   const [header, ...data] = rows;
   const hasHeader = header?.some((value) => value.trim());

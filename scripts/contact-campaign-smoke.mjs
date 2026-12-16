@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { verifyFixture } from "./fixture.mjs";
+import { startVoiceFixture } from "./voice-fixture.mjs";
 
 const base = new URL(process.env.BETTER_AUTH_URL);
 const database = new URL(process.env.DATABASE_URL);
@@ -58,6 +59,7 @@ function upload(action, token) {
   return data;
 }
 
+const stopVoiceFixture = await startVoiceFixture();
 try {
   await db.connect();
   await signup(owner, "first-");
@@ -121,6 +123,7 @@ try {
   const pagePath = "/campaigns/" + campaignId;
   const withoutConsent = await (await owner(pagePath, undefined, "GET")).text();
   assert.equal((await json(await owner("/api/campaigns", campaign), 201)).id, campaignId);
+  assert.equal((await owner("/api/campaigns", { ...campaign, name: "Different draft" })).status, 409);
   assert(withoutConsent.includes("Pitch draft"), "The campaign heading must load");
   assert(withoutConsent.includes("Riya"), "Imported matching contacts must appear in the audience");
   assert(withoutConsent.includes("Ready for dry run"), "Imported contacts without consent can pass a dry run");
@@ -207,6 +210,7 @@ try {
   assert.equal((await simulate(owner, 8, pending)).status, 409);
   const attempts = await Promise.all([simulate(owner, 8), simulate(owner, 8)]);
   assert.equal((await json(attempts[0])).id, (await json(attempts[1])).id);
+  assert.equal((await change(owner, "simulate", 8, { leadId: checked, outcome: "answered" })).status, 409);
   assert.equal((await db.query("select count(*)::int as n from calls where campaign_id=$1 and kind='phone_test'", [runId])).rows[0].n, 1);
   assert((await html(owner, "/calls?kind=simulation")).includes("Simulated · busy"));
   assert((await html(owner, "/leads/" + checked)).includes("Simulated · busy"));
@@ -218,4 +222,5 @@ try {
   console.log("Passed contact review, tenant isolation, repeat confirmation, published campaign revisions, and phone-level Do Not Call checks.");
 } finally {
   await db.end();
+  await stopVoiceFixture();
 }
