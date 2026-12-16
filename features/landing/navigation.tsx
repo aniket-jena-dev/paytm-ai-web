@@ -18,7 +18,7 @@ export function Navigation({ children }: { children: React.ReactNode }) {
       {children}
       <Sheet>
         <SheetTrigger asChild><Button className="pai-menu" variant="ghost" size="icon" aria-label="Open menu"><ListIcon className="size-6" /></Button></SheetTrigger>
-        <SheetContent aria-describedby={undefined} onCloseAutoFocus={event => {
+        <SheetContent aria-describedby={undefined} onCloseAutoFocus={(event: Event) => {
           const id = destination.current;
           if (!id) return;
           destination.current = null;

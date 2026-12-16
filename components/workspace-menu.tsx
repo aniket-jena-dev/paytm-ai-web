@@ -1,7 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { BuildingsIcon as Building2 } from "@phosphor-icons/react/dist/ssr/Buildings";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { WarningCircleIcon as CircleAlert } from "@phosphor-icons/react/dist/ssr/WarningCircle";
@@ -33,12 +32,34 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
   activeId?: string;
 }) {
   const id = useId();
-  const router = useRouter();
+  const channel = useRef<BroadcastChannel | null>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const active = workspaces.find((workspace) => workspace.id === activeId);
+
+  // A workspace or identity change invalidates every cached route and any
+  // in-memory recordings. Also invalidate other tabs sharing this session.
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener("pageshow", restore);
+    if ("BroadcastChannel" in window) {
+      const updates = new BroadcastChannel("pai:session");
+      updates.onmessage = ({ data }) => {
+        if (data === "logout") window.location.replace("/login");
+        if (data === "workspace") window.location.replace("/overview");
+      };
+      channel.current = updates;
+    }
+    return () => {
+      window.removeEventListener("pageshow", restore);
+      channel.current?.close();
+      channel.current = null;
+    };
+  }, []);
 
   function run(action: () => Promise<void>) {
     setError("");
@@ -51,10 +72,10 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
     });
   }
 
-  function finishWorkspaceChange(message: string) {
+  function finishWorkspaceChange() {
     setOpen(false);
-    router.refresh();
-    toast.success(message);
+    channel.current?.postMessage("workspace");
+    window.location.replace("/overview");
   }
 
   function switchWorkspace(id: string) {
@@ -64,7 +85,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         setError(result.error.message ?? "Could not switch workspace.");
         return;
       }
-      finishWorkspaceChange("Workspace switched");
+      finishWorkspaceChange();
     });
   }
 
@@ -84,7 +105,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         setError(result.error.message ?? "Could not create workspace.");
         return;
       }
-      finishWorkspaceChange("Workspace created");
+      finishWorkspaceChange();
     });
   }
 
@@ -95,8 +116,8 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         toast.error("Could not sign out. Try again.");
         return;
       }
-      router.replace("/login");
-      router.refresh();
+      channel.current?.postMessage("logout");
+      window.location.replace("/login");
     });
   }
 
@@ -125,6 +146,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">Save any drafts before changing workspaces. All open PAI tabs will return to Overview.</p>
               </Field>
               <Separator className="my-4" />
             </>

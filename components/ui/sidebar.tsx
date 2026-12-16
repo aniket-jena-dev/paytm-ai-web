@@ -204,7 +204,7 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           id="pai-navigation"
-          onCloseAutoFocus={(event) => { event.preventDefault(); restoreTriggerFocus() }}
+          onCloseAutoFocus={(event: Event) => { event.preventDefault(); restoreTriggerFocus() }}
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground"
           style={
             {
