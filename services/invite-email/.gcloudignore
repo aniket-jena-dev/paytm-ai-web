@@ -1,0 +1,6 @@
+# Keep the worker upload as narrow as its Docker build context.
+*
+!Dockerfile
+!.dockerignore
+!server.mjs
+!template.mjs
