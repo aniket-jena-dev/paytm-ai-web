@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { agentConfig, incompatiblePreset, MAX_SYSTEM_PROMPT_BYTES, voicePresets } from "./contract";
+import { readPromptFile } from "./prompt-file";
 import { promptVariables, resolvePrompt, runtimeValues } from "./runtime";
 
 const agent = {
@@ -8,6 +10,20 @@ const agent = {
   llm: { provider: "gemini" as const, model: "test" }, tts: { provider: "google", voice: "Kore" },
   systemPrompt: "You are {{agent_name}}. {{ lead_name }} wants {{product_interest}} on {{date}}. Use {{language}}.",
 };
+
+test("Meera's upload and new draft share a complete five-field rehearsal template", async () => {
+  const source = await readFile("public/prompts/meera-paytm-investments.md", "utf8");
+  const template = await readPromptFile(new File([source], "meera.md"));
+  assert.equal(template, source.trimEnd());
+  assert.deepEqual(promptVariables(template), {
+    automatic: ["language", "product_interest"], inputs: ["prior_enquiry", "current_offer", "handoff"],
+  });
+  const samples = { prior_enquiry: "Unverified", current_offer: "None", handoff: "Unavailable" };
+  const prompt = resolvePrompt({ ...agent, systemPrompt: template }, "digital_silver", samples);
+  assert(prompt);
+  assert.match(prompt, /product_interest: Digital silver/);
+  assert.doesNotMatch(prompt, /\{\{|\}\}/);
+});
 
 test("runtime fields are discovered once, filled at call time and cannot override server context", () => {
   const when = new Date("2026-05-03T21:00:00Z");

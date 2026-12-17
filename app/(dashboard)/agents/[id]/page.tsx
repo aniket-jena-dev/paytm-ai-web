@@ -29,8 +29,7 @@ async function Editor({ params, searchParams }: Props) {
   const meera = id === "new" && (await searchParams).template === "meera";
   const initial = meera ? {
     name: "Meera",
-    systemPrompt: (await readFile(join(process.cwd(), "public", "prompts", "meera-paytm-investments.md"), "utf8")).trimEnd()
-      + "\n\nRehearsal product interest: {{product_interest}}. Language: {{language}}. Never read language codes aloud.",
+    systemPrompt: (await readFile(join(process.cwd(), "public", "prompts", "meera-paytm-investments.md"), "utf8")).trimEnd(),
     language: presets?.languages.includes("en-hi") ? "en-hi" : "en-IN",
   } : config?.success ? config.data : agent && { name: agent.name, systemPrompt: agent.systemPrompt ?? "" };
 
