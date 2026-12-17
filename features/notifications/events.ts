@@ -10,12 +10,16 @@ export type Preferences = Record<Category, boolean>;
 type Result = "completed" | "failed" | "cancelled";
 export type WorkspaceEvent =
   | { category: "calls"; id: string; kind: "browser" | "ivr" | "simulation"; result: Result }
-  | { category: "campaigns"; id: string; result: "started" | "paused" | "resumed" | "completed" }
+  | { category: "campaigns"; id: string; result: "started" | "paused" | "resumed" | "completed"; version: number }
   | { category: "imports"; id: string };
 
-export function notification(event: WorkspaceEvent) {
-  const tag = event.category + "-" + event.id;
+export type InboxEvent = WorkspaceEvent | { category: "test"; id: string };
+
+export function notification(event: InboxEvent) {
+  const tag = event.category + "-" + event.id + (event.category === "campaigns" ? "-" + event.version : "");
   switch (event.category) {
+    case "test":
+      return { ...testNotification, tag };
     case "calls": {
       const kind = { browser: "Browser test", ivr: "IVR test", simulation: "Simulated call" }[event.kind];
       return { tag, title: kind + " " + event.result, body: "Open PAI to review the result.", path: "/calls/" + event.id };
@@ -28,5 +32,9 @@ export function notification(event: WorkspaceEvent) {
 }
 
 export const testNotification = {
-  tag: "pai-test", title: "PAI notifications are on", body: "This browser can receive workspace alerts.", path: "/settings#notifications",
+  tag: "pai-test", title: "Test notification", body: "Review your browser notifications in PAI.", path: "/settings#notifications",
+};
+
+export type InboxItem = {
+  id: string; category: InboxEvent["category"]; title: string; path: string; createdAt: string; unread: boolean;
 };

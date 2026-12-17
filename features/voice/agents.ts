@@ -6,6 +6,7 @@ import { pageSize } from "@/lib/directory";
 import { db } from "@/db";
 import { agentRevisions, agents, member } from "@/db/schema";
 import { creationId } from "@/lib/creation-id";
+import { promptVariables } from "./runtime";
 import { agentConfig, incompatiblePreset, type VoicePresets, type AgentConfig } from "./contract";
 
 type Agent = typeof agents.$inferSelect;
@@ -14,6 +15,7 @@ export function savedConfig(agent: Agent) {
   const languages = Array.isArray(agent.supportedLanguages) ? agent.supportedLanguages : [];
   return agentConfig.safeParse({
     name: agent.name, systemPrompt: agent.systemPrompt,
+    ...(agent.idleTimeoutSeconds !== null ? { idleTimeoutSeconds: agent.idleTimeoutSeconds } : {}),
     ...(agent.firstMessage ? { firstMessage: agent.firstMessage } : {}),
     language: languages[0], stt: agent.sttConfiguration, llm: agent.llmConfiguration, tts: agent.ttsConfiguration,
   });
@@ -22,6 +24,7 @@ export function savedConfig(agent: Agent) {
 function draftFields(config: AgentConfig) {
   return {
     name: config.name, systemPrompt: config.systemPrompt, firstMessage: config.firstMessage ?? null,
+    idleTimeoutSeconds: config.idleTimeoutSeconds ?? null,
     supportedLanguages: [config.language], sttConfiguration: config.stt, llmConfiguration: config.llm,
     ttsConfiguration: config.tts, updatedAt: new Date(),
   };
@@ -94,6 +97,7 @@ export function publishDraft(admin: Admin, id: string, draftVersion: string, pre
     if (agent.updatedAt.toISOString() !== draftVersion) return "Draft changed. Reload before publishing.";
     const config = savedConfig(agent);
     if (!config.success) return "Save a complete draft before publishing.";
+    if (!promptVariables(config.data.systemPrompt)) return "Check the runtime variables in the saved prompt.";
     if (!presets) return "Voice presets unavailable. Your draft is safe. Retry publishing later.";
     const invalid = incompatiblePreset(config.data, presets);
     if (invalid) return "Choose an available " + invalid + " and save the draft before publishing.";

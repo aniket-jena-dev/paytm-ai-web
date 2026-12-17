@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
+import { NotificationBell } from "@/features/notifications/bell";
 
 export type Workspace = { id: string; name: string };
 
@@ -122,13 +123,13 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
   }
 
   return (
-    <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+    <div className="workspace-actions ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
       <Popover open={open} onOpenChange={(value) => { setOpen(value); setError(""); }}>
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" aria-label={active ? "Switch workspace: " + active.name : "Switch workspace"} className="mobile-tap min-w-0 shrink">
             <Building2 weight="duotone" aria-hidden="true" data-icon="inline-start" />
-            <span className="max-w-28 truncate sm:max-w-44">{active?.name ?? "Select workspace"}</span>
-            <ChevronDown weight="bold" aria-hidden="true" data-icon="inline-end" />
+            <span className="hidden max-w-44 truncate sm:block">{active?.name ?? "Select workspace"}</span>
+            <ChevronDown weight="bold" aria-hidden="true" data-icon="inline-end" className="hidden sm:block" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-72 max-w-[calc(100vw-1rem)]" align="end" sideOffset={8} aria-label="Workspaces">
@@ -168,6 +169,7 @@ export function WorkspaceMenu({ name, workspaces, activeId }: {
         </PopoverContent>
       </Popover>
 
+      {activeId && <NotificationBell key={activeId} organizationId={activeId} />}
       <Button className="mobile-tap" variant="ghost" size="icon-sm" aria-label="Toggle color theme"
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
         <Moon weight="duotone" aria-hidden="true" className="theme-moon" /><Sun weight="duotone" aria-hidden="true" className="theme-sun" />

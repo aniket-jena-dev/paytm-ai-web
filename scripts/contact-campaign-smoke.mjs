@@ -101,6 +101,12 @@ try {
   const html = async (client, path) => (await client(path, undefined, "GET")).text();
   const filtered = await html(owner, "/leads?batch=" + receipts[0].batchId + "&q=Riya&stage=new");
   assert(filtered.includes("Riya Synthetic") && !filtered.includes("Mina Synthetic"));
+  for (const search of ["RIYA   Synthetic", "riya@EXAMPLE", "+91 (98765) 432-10"]) {
+    const results = await html(owner, "/leads?q=" + encodeURIComponent(search));
+    assert(results.includes("Riya Synthetic") && !results.includes("Mina Synthetic"));
+  }
+  assert((await html(owner, "/leads?q=%25_")).includes("No matching leads"));
+  assert(!(await html(other, "/leads?q=Riya")).includes("Riya Synthetic"));
   assert(filtered.replaceAll("<!-- -->", "").includes("Create campaign with 1 lead"),
     "The campaign action must show the filtered audience count");
   assert((await html(owner, "/leads/" + riya.id)).includes("Pune"));
@@ -185,13 +191,17 @@ try {
   const leadPage = "/leads/" + sameTenant;
   const beforeOptOut = await html(owner, leadPage);
   assert(beforeOptOut.includes("Record a Do Not Call request"));
-  const action = new FormData();
-  for (const match of beforeOptOut.matchAll(/<input[^>]*name="(\$ACTION[^"]+)"[^>]*>/g)) {
-    const value = / value="([^"]*)"/.exec(match[0])?.[1] ?? "";
-    action.append(match[1], value.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
-  }
-  assert([...action.keys()].some((key) => key.startsWith("$ACTION_REF_")), "The rendered opt-out form has a server action");
-  action.set("confirm", "on");
+  const dncForm = (markup) => {
+    const action = new FormData();
+    for (const match of markup.matchAll(/<input[^>]*name="(\$ACTION[^"]+)"[^>]*>/g)) {
+      const value = / value="([^"]*)"/.exec(match[0])?.[1] ?? "";
+      action.append(match[1], value.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+    }
+    assert([...action.keys()].some((key) => key.startsWith("$ACTION_REF_")), "The Do Not Call form has a server action");
+    action.set("confirm", "on");
+    return action;
+  };
+  const action = dncForm(beforeOptOut);
   const totalSuppressions = async () => (await db.query(
     "select count(*)::int as n from do_not_call where organization_id=$1 and phone=$2", [workspace.id, "+12025550142"])).rows[0].n;
   await viewer(leadPage, action);
@@ -215,9 +225,52 @@ try {
   assert((await html(owner, "/calls?kind=simulation")).includes("Simulated · busy"));
   assert((await html(owner, "/leads/" + checked)).includes("Simulated · busy"));
   assert.equal((await db.query("select result from campaign_preview_leads where campaign_id=$1 and lead_id=$2", [runId, pending])).rows[0].result, "opted_out");
+  const blocked = await html(owner, leadPage);
+  assert(blocked.includes("Remove from Do Not Call"));
+  assert(!(await html(viewer, leadPage)).includes("Remove from Do Not Call"));
+  const remove = dncForm(blocked);
+  await owner(leadPage, remove);
+  assert.equal(await totalSuppressions(), 1, "Removal requires a reason");
+  remove.set("reason", "Confirmed correction during synthetic test");
+  await other(leadPage, remove);
+  await viewer(leadPage, remove);
+  assert.equal(await totalSuppressions(), 1, "Cross-workspace and viewer attempts must fail");
+  await owner(leadPage, remove);
+  assert.equal(await totalSuppressions(), 0);
+  const cleared = await html(owner, leadPage);
+  assert(cleared.includes("Ready for dry run") && cleared.includes("Confirmed correction during synthetic test"));
+  assert((await html(owner, "/leads/" + pending + "?activity=suppressed")).includes("Added to the workspace Do Not Call list."));
+  await owner(leadPage, dncForm(cleared));
+  await owner(leadPage, remove);
+  assert.equal(await totalSuppressions(), 1, "A stale reversal cannot erase a newer block");
   assert.equal((await change(owner, "start", 8)).status, 409);
   assert.equal((await db.query("select count(*)::int as n from calls where organization_id=$1 and kind <> 'phone_test'", [workspace.id])).rows[0].n, 0);
   assert((await html(owner, "/leads/" + riya.id)).includes("Campaign dry runs"));
+  const inbox = (client, command = { action: "inbox" }) => client("/api/notifications", {
+    organizationId: workspace.id, ...command,
+  }).then(response => json(response));
+  const deadline = Date.now() + 5000;
+  let alerts = await inbox(owner);
+  while (alerts.unread < 6 && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    alerts = await inbox(owner);
+  }
+  assert.equal(alerts.unread, 6, "One import, four dry run transitions and one simulation despite retries");
+  assert.equal(alerts.items.length, 6);
+  assert.equal(alerts.items.filter(item => item.path === "/campaigns/" + runId).length, 4);
+  assert(alerts.items.some(item => item.path === "/leads?batch=" + receipts[0].batchId));
+  assert(alerts.items.some(item => item.path.startsWith("/calls/")));
+  assert.equal((await other("/api/notifications", { organizationId: workspace.id, action: "inbox" })).status, 403);
+  assert.deepEqual(await inbox(other, { organizationId: secondWorkspace.id, action: "inbox" }), { items: [], unread: 0 });
+  const first = { action: "read", id: alerts.items[0].id };
+  await inbox(viewer, first);
+  await inbox(owner, first);
+  await inbox(owner, first);
+  assert.equal((await inbox(owner, { action: "unread" })).unread, 5);
+  await inbox(owner, { action: "readAll" });
+  assert((await inbox(owner)).items.every(item => !item.unread));
+  assert.equal((await inbox(viewer)).unread, 6, "Read state belongs to the member across sessions");
+  console.log("Passed workspace inbox delivery, deduplication, tenant isolation and per-member read state.");
   console.log("Passed filtered audience handoff, run windows, pause and resume, stale retries, eligibility checks and terminal state.");
   console.log("Passed contact review, tenant isolation, repeat confirmation, published campaign revisions, and phone-level Do Not Call checks.");
 } finally {

@@ -3,12 +3,15 @@
 import Form from "next/form";
 import { ChoiceSelect } from "@/components/choice-select";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/ssr/MagnifyingGlass";
 import { FunnelIcon as ListFilter } from "@phosphor-icons/react/dist/ssr/Funnel";
 import { XIcon as X } from "@phosphor-icons/react/dist/ssr/X";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { getLeadPage } from "./data";
 import { type AudienceFilters, filterQuery, voiceLabels } from "./filters";
@@ -37,8 +40,37 @@ function FilterSelect({ name, label, options, value, form, compact = false, any 
   </Field>;
 }
 
+function SearchField({ id, query, timerRef }: {
+  id: string; query: string; timerRef: React.RefObject<ReturnType<typeof setTimeout> | undefined>;
+}) {
+  const [pending, startTransition] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (input.current && input.current !== document.activeElement) input.current.value = query;
+  }, [query]);
+
+  function schedule(field: HTMLInputElement) {
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => startTransition(() => field.form?.requestSubmit()), field.value ? 250 : 0);
+  }
+
+  return <Field className="col-span-2 min-w-0 @3xl/leads:col-span-1">
+    <FieldLabel htmlFor={id} className="sr-only">Search leads</FieldLabel>
+    <InputGroup className="h-11 rounded-lg border-control bg-card @3xl/leads:h-[2.375rem]">
+      <InputGroupInput ref={input} id={id} type="search" name="q" autoComplete="off" maxLength={160} defaultValue={query}
+        placeholder="Name, phone or email" onCompositionStart={() => clearTimeout(timerRef.current)}
+        onCompositionEnd={event => schedule(event.currentTarget)}
+        onChange={event => { if (!(event.nativeEvent as InputEvent).isComposing) schedule(event.currentTarget); }} />
+      <InputGroupAddon>{pending ? <Spinner aria-label="Searching" /> :
+        <MagnifyingGlassIcon weight="duotone" aria-hidden="true" />}</InputGroupAddon>
+    </InputGroup>
+  </Field>;
+}
+
 export function DirectoryFilters({ filters, sort, stages, products, sources, batches, campaigns }: Props) {
   const form = useId();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const [open, setOpen] = useState(false);
   const advanced = {
     source: filters.source, voice: filters.voice, batch: filters.batch, campaign: filters.campaign,
@@ -57,22 +89,19 @@ export function DirectoryFilters({ filters, sort, stages, products, sources, bat
   ] as const;
 
   return <div className="@container/leads min-w-0">
-    <Form id={form} onSubmit={() => {
+    <Form id={form} scroll={false} replace onSubmit={() => {
+      clearTimeout(timer.current);
       // Keep the sheet inputs mounted until the form has been serialized.
       if (open) requestAnimationFrame(() => setOpen(false));
     }} action="/leads" aria-label="Filter leads"
       className="grid grid-cols-2 items-center gap-2 @3xl/leads:grid-cols-[minmax(12rem,1fr)_minmax(0,8.5rem)_minmax(0,9rem)_auto_auto_auto]">
-      <Field className="col-span-2 min-w-0 @3xl/leads:col-span-1">
-        <FieldLabel htmlFor={form + "-search"} className="sr-only">Search leads</FieldLabel>
-        <Input id={form + "-search"} type="search" name="q" maxLength={160} defaultValue={filters.q}
-          placeholder="Name, phone number or email" className="h-11 @3xl/leads:h-9" />
-      </Field>
+      <SearchField id={form + "-search"} query={filters.q ?? ""} timerRef={timer} />
       <FilterSelect name="stage" label="Stage" any="All stages" options={choices(stages)} value={filters.stage ?? ""} compact />
       <FilterSelect name="product" label="Product" any="All products" options={choices(products)} value={filters.product ?? ""} compact />
-      <Button type="submit" variant="secondary" className="h-11 @3xl/leads:h-9">Apply</Button>
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Button type="submit" variant="secondary" className="h-11 @3xl/leads:h-[2.375rem]">Apply</Button>
+      <Sheet open={open} onOpenChange={value => { clearTimeout(timer.current); setOpen(value); }}>
         <SheetTrigger asChild>
-          <Button type="button" variant="outline" className="h-11 @3xl/leads:h-9">
+          <Button type="button" variant="outline" className="h-11 @3xl/leads:h-[2.375rem]">
             <ListFilter weight="duotone" aria-hidden="true" data-icon="inline-start" /> Filters{advancedCount > 0 && ` (${advancedCount})`}
           </Button>
         </SheetTrigger>
@@ -98,7 +127,7 @@ export function DirectoryFilters({ filters, sort, stages, products, sources, bat
         <input key={name} type="hidden" name={name} value={value} />)}
       {(Object.keys(filters).length > 0 || sort !== "newest") &&
         <Button variant="ghost" asChild className="col-span-2 h-11 justify-self-start @3xl/leads:col-span-1 @3xl/leads:h-9">
-          <Link href="/leads">Clear filters</Link>
+          <Link href="/leads" onClick={() => clearTimeout(timer.current)}>Clear filters</Link>
         </Button>}
     </Form>
     {advancedCount > 0 && <div className="mt-3 flex flex-wrap gap-2" aria-label="Applied filters">

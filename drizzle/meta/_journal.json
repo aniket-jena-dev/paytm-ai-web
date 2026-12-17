@@ -85,6 +85,20 @@
       "when": 1797411974851,
       "tag": "0011_workspace_push",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797506220352,
+      "tag": "0012_notification_inbox_and_agent_idle_timeout",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797506299223,
+      "tag": "0013_leads_contact_search",
+      "breakpoints": true
     }
   ]
 }

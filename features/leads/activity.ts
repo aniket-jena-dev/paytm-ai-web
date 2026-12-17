@@ -14,7 +14,7 @@ export async function workspaceOwners(organizationId: string, assignedUserId?: s
 
 export async function leadHistory(organizationId: string, lead: { id: string; createdAt: Date; phone: string | null; source: string | null },
   artifacts: boolean, activity = "all", page = 1) {
-  const filter = ["call", "created", "owner", "note", "stage"].includes(activity) ? activity : "all";
+  const filter = ["call", "created", "owner", "note", "stage", "suppressed"].includes(activity) ? activity : "all";
   // Page references before reading summaries, notes and transcripts.
   const refs = await db.execute<{ id: string; source: string }>(sql`
     select id, source from (

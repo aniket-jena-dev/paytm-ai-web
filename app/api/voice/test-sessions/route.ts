@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { agents, calls } from "@/db/schema";
 import { notifyWorkspace } from "@/features/notifications/server";
+import { resolvePrompt, runtimeValues } from "@/features/voice/runtime";
 import { findAgent, savedConfig, stillAdmin } from "@/features/voice/agents";
 import { terminalStatuses, voiceConnection, voiceRehearsal } from "@/features/voice/contract";
 import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
@@ -13,13 +14,16 @@ export async function POST(request: Request) {
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
   const input = z.strictObject({
     agentId: z.uuid(), draftVersion: z.iso.datetime(), rehearsal: voiceRehearsal.optional(), capture: z.literal(true).optional(),
-    transcriptOnly: z.literal(true).optional(),
-  }).refine(({ capture, transcriptOnly }) => !(capture && transcriptOnly)).safeParse(await readJson(request));
+    transcriptOnly: z.literal(true).optional(), variables: runtimeValues.optional(),
+  }).refine(({ capture, transcriptOnly }) => !(capture && transcriptOnly)).safeParse(await readJson(request, 16 * 1024));
   if (!input.success) return problem("Invalid agent or rehearsal.", 400);
   const agent = await findAgent(workspace.id, input.data.agentId);
   if (!agent) return problem("Agent not found.", 404);
   const config = savedConfig(agent);
   if (!config.success) return problem("Save a complete draft before testing.", 409);
+  const prompt = resolvePrompt(config.data, input.data.rehearsal, input.data.variables ?? {});
+  if (!prompt) return problem("Check the saved prompt and supply a sample value for every runtime variable.", 422);
+  const snapshot = { ...config.data, systemPrompt: prompt };
   if (input.data.rehearsal === "hindi_gold" && !["en-hi", "hi-IN"].includes(config.data.language)) {
     return problem("Choose a Hindi or English–Hindi voice preset for this rehearsal.", 409);
   }
@@ -34,7 +38,7 @@ export async function POST(request: Request) {
         agent.updatedAt.toISOString() !== input.data.draftVersion) return;
     const [created] = await tx.insert(calls).values({
     organizationId: workspace.id, agentId: agent.id, kind: "browser_test", direction: "browser",
-    status: "connecting", testConfiguration: config.data, testExpiresAt: new Date(Date.now() + 15 * 60_000),
+    status: "connecting", testConfiguration: snapshot, testExpiresAt: new Date(Date.now() + 15 * 60_000),
     extractedData: input.data.capture ? { captureRequested: true } :
       input.data.transcriptOnly ? { transcriptRequested: true } : undefined,
     }).returning({ id: calls.id });
@@ -47,7 +51,7 @@ export async function POST(request: Request) {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(8_000),
       headers: { authorization: "Bearer " + service.token, "content-type": "application/json" },
       body: JSON.stringify({
-        version: 1, callId: call.id, agent: config.data, eventUrl: service.eventUrl, rehearsal: input.data.rehearsal,
+        version: 1, callId: call.id, agent: snapshot, eventUrl: service.eventUrl, rehearsal: input.data.rehearsal,
         capture: input.data.capture, transcriptOnly: input.data.transcriptOnly,
       }),
     });

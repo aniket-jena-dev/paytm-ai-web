@@ -2,7 +2,7 @@
 
 import { ChoiceSelect } from "@/components/choice-select";
 import { Slider } from "@/components/ui/slider";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import Link from "next/link";
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { MicrophoneIcon as Mic } from "@phosphor-icons/react/dist/ssr/Microphone";
@@ -11,6 +11,8 @@ import { PhoneDisconnectIcon as PhoneOff } from "@phosphor-icons/react/dist/ssr/
 import { z } from "zod";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { runtimeValues } from "./runtime";
 import { Spinner } from "@/components/ui/spinner";
 import { voiceConnection, voiceRehearsal } from "./contract";
 
@@ -67,7 +69,9 @@ function gatherIce(peer: RTCPeerConnection, signal: AbortSignal) {
   });
 }
 
-export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { agentId: string; draftVersion?: string; canRecord?: boolean; disabled: boolean }) {
+export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variableNames }: {
+  agentId: string; draftVersion?: string; canRecord?: boolean; disabled: boolean; variableNames: string[];
+}) {
   const id = useId();
   const running = useRef<Attempt | null>(null);
   const output = useRef<HTMLAudioElement>(null);
@@ -79,6 +83,9 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
   const [volume, setVolume] = useState(100);
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("unknown");
+  const [samples, setSamples] = useState<Record<string, string>>({
+    prior_enquiry: "Unverified", current_offer: "No verified offer", handoff: "Unavailable in this rehearsal",
+  });
   const [requestedCapture, setCapture] = useState("both");
   const capture = !canRecord && requestedCapture === "both" ? "text" : requestedCapture;
 
@@ -119,6 +126,11 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
 
   async function start() {
     if (running.current) return;
+    const variables = runtimeValues.safeParse(Object.fromEntries(variableNames.map(name => [name, samples[name]])));
+    if (!variables.success) {
+      setError("Enter a sample value without braces for each runtime variable.");
+      return;
+    }
     const attempt: Attempt = { abort: new AbortController() };
     running.current = attempt;
     setActive(true);
@@ -149,6 +161,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           agentId, draftVersion, rehearsal: voiceRehearsal.safeParse(rehearsal).data,
+          variables: variables.data,
           capture: canRecord && capture === "both" ? true : undefined,
           transcriptOnly: capture === "text" ? true : undefined,
         }),
@@ -232,6 +245,16 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled }: { ag
             ...(canRecord ? [["both", "Recording and transcript"]] : []),
           ]} />
       </Field>
+      {variableNames.length > 0 && <FieldSet>
+        <FieldLegend>Runtime values</FieldLegend>
+        <FieldDescription>Use synthetic details. These values are saved with this test.</FieldDescription>
+        <FieldGroup className="gap-3">{variableNames.map(name => <Field key={name}>
+          <FieldLabel className="[overflow-wrap:anywhere]" htmlFor={id + name}>{name}</FieldLabel>
+          <Input id={id + name} required maxLength={120} disabled={active}
+            value={Object.hasOwn(samples, name) ? samples[name] : ""}
+            onChange={event => setSamples({ ...samples, [name]: event.target.value })} />
+        </Field>)}</FieldGroup>
+      </FieldSet>}
       <p className="text-xs text-muted-foreground">
         {canRecord ? "Use synthetic information only. Workspace members with call access can review saved tests."
           : canRecord === undefined ? "Could not check recording availability. Refresh when the voice service is online."

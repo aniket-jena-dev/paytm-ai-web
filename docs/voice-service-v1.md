@@ -16,6 +16,14 @@ The optional `llmModels` array lists supported Gemini model IDs. The editor uses
 
 The service can advertise `gemini` (Flash-Lite TTS with the service API key) and `google` (Chirp 3 HD with Application Default Credentials). Each accepts Kore, Aoede, Leda, Zephyr, Charon and Puck. The service selects the speech locale for bilingual replies.
 
+When presets include `controls: true`, the editor can set `agent.idleTimeoutSeconds` from 5 to 600 (default 300). The service counts time waiting for the caller. Optional `agent.tts.speed` ranges are 0.5–1.5 for Deepgram in 0.05 steps, 0.6–1.5 for Cartesia, 0.25–2 for Google and 0.7–1.2 for ElevenLabs. Only ElevenLabs accepts `tts.stability` and `tts.similarityBoost`, both from 0 to 1. Configure its API key and voice ID on the voice service. Deploy the dashboard before the new preset response.
+
+## Browser test variables
+
+The test panel prefills Meera’s `prior_enquiry`, `current_offer` and `handoff` fields with safe, editable rehearsal values when her prompt uses them. The test has no live offer or transfer integration.
+
+Drafts and published revisions keep the prompt template. At test time PAI fills `{{agent_name}}`, `{{product_interest}}`, `{{language}}`, `{{date}}` and `{{time}}` from the draft, synthetic scenario and IST clock. Other fields such as `{{lead_name}}` require synthetic sample values in the test panel. A template accepts up to 16 unique names of 1–48 ASCII letters, digits or underscores beginning with a letter. Values are 1–120 characters without braces or control characters. The resolved prompt is stored in the call snapshot and sent to the voice service. Keep real customer data and secrets out of these fields.
+
 The optional `ttsProviders` array advertises additional providers with `{id, label, defaultVoice, voices}`; the default `tts` and `voices` fields retain their existing meaning. A Deepgram Flux preset names a pair of Hindi and English models. The voice service selects the model for each turn and uses its existing Deepgram credentials. The browser and PAI never receive those credentials.
 
 ## Provision and connect

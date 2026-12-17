@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon as Copy } from "@phosphor-icons/react/dist/ssr/Copy";
-import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,16 +11,18 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { BrowserTest } from "./browser-test";
+import { VoiceTuning } from "./voice-tuning";
+import { promptVariables } from "./runtime";
 import type { AgentConfig, VoicePresets } from "./contract";
 import { paytmCampaignPrompt } from "./paytm-prompt";
 import { readPromptFile } from "./prompt-file";
 
 const presetFields = [
   ["language", "Language", 27],
-  ["deepgramModel", "Deepgram model", 100],
+  ["deepgramModel", "Speech recognition", 100],
   ["geminiModel", "Gemini model", 100],
-  ["ttsProvider", "TTS provider", 100],
-  ["voice", "TTS voice", 100],
+  ["ttsProvider", "Voice provider", 100],
+  ["voice", "Voice", 100],
 ] as const;
 
 const presetLabels = new Map([
@@ -59,6 +61,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
   const [promptError, setPromptError] = useState("");
   const [readingPrompt, setReadingPrompt] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
+  const variables = useMemo(() => promptVariables(prompt), [prompt]);
 
   const preferredVoice = !initial?.tts ? presets?.ttsProviders?.find(({ id }) => id === "deepgram") : undefined;
   const defaults = {
@@ -155,6 +158,9 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
     // An in-flight create can finish while Next has this editor hidden.
     // Further saves in this form must update the same draft.
     const target = id ?? createdId.current;
+    const tuning = presets?.controls
+      ? Object.fromEntries(["speed", "stability", "similarityBoost"].filter(k => form.has(k)).map(k => [k, Number(form.get(k))]))
+      : initial?.tts?.provider === value("ttsProvider") ? initial.tts : {};
     const result = await send({
       ...(target ? { operation: "save", agentId: target, draftVersion }
         : { operation: "create", requestId: requestId.current ??= crypto.randomUUID() }),
@@ -162,7 +168,8 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
         name: value("name"), systemPrompt: prompt,
         language: value("language"), stt: { provider: "deepgram", model: value("deepgramModel") },
         llm: { provider: "gemini", model: value("geminiModel") },
-        tts: { provider: value("ttsProvider"), voice: value("voice") },
+        tts: { ...tuning, provider: value("ttsProvider"), voice: value("voice") },
+        idleTimeoutSeconds: presets?.controls ? Number(value("idleTimeoutSeconds")) : initial?.idleTimeoutSeconds,
       },
     });
     if (!result) return;
@@ -184,8 +191,8 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
   }
 
   return (
-    <div className={id ? "agent-studio" : "grid min-w-0 gap-4"}>
-      <Card className="min-w-0">
+    <div className={id ? "agent-studio" : "agent-studio new-draft"}>
+      <Card className="agent-draft min-w-0">
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
           <CardDescription>{dirty ? "Unsaved changes. Save the draft to test or publish it." : "Choose voice settings and review the prompt before saving."}</CardDescription>
         </CardHeader>
@@ -193,18 +200,18 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
           <form onSubmit={save} onChange={(event) => {
             if (event.target.id !== fieldId + "-prompt-file") setDirty(true);
           }}>
-            <fieldset disabled={pending} className="grid gap-4">
+            <fieldset disabled={pending} className="grid min-w-0 gap-5">
               <Field>
                 <FieldLabel htmlFor={fieldId + "-name"}>Name</FieldLabel>
                 <Input id={fieldId + "-name"} name="name" maxLength={100} defaultValue={initial?.name} required />
               </Field>
-              <FieldSet className="gap-2">
-                <FieldLegend className="mb-0">Voice presets</FieldLegend>
+              <FieldSet className="gap-3">
+                <FieldLegend className="mb-0">Language and voice</FieldLegend>
                 <FieldDescription>{options
                   ? ttsProvider === "deepgram" ? "Deepgram uses separate voices for Hindi and English. The first voice in each pair speaks Hindi."
                     : "Choose a voice for the selected provider. Bilingual agents switch languages during the call."
                   : "Live presets are unavailable. Enter values supported by your voice service."}</FieldDescription>
-                <FieldGroup className="grid gap-4 sm:grid-cols-2">
+                <FieldGroup className="studio-fields">
                   {presetFields.map(([name, label, maxLength]) => {
                     const available = options?.[name];
                     const controlled = name === "ttsProvider" ? ttsProvider : name === "voice" ? ttsVoice : undefined;
@@ -241,6 +248,10 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                   })}
                 </FieldGroup>
               </FieldSet>
+              {presets?.controls ? <VoiceTuning initial={initial} provider={ttsProvider} pending={pending}
+                onChange={() => setDirty(true)} /> : <FieldDescription>
+                Connect an updated voice service to adjust speech and idle timeout.
+              </FieldDescription>}
               <FieldSet className="gap-3">
                 <FieldLegend className="mb-0">System prompt</FieldLegend>
                 {prompt !== paytmCampaignPrompt && (
@@ -263,6 +274,18 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                     </p>
                   )}
                 </Field>
+                <div className="grid min-w-0 gap-1">
+                  <h3 className="font-medium">Runtime variables</h3>
+                  <FieldDescription>
+                    Use {"{{agent_name}}"}, {"{{product_interest}}"}, {"{{language}}"}, {"{{date}}"} or {"{{time}}"} (IST).
+                    Add custom fields like {"{{lead_name}}"} in your file and supply sample values in the voice test.
+                  </FieldDescription>
+                  {!variables && <p role="alert" className="text-destructive">Use up to 16 variable names with letters, digits or underscores. Start each name with a letter.</p>}
+                  {variables && <div className="flex flex-wrap gap-1">
+                    {[...variables.automatic, ...variables.inputs].map(key =>
+                      <code key={key} className="rounded bg-muted px-2 py-1 text-xs [overflow-wrap:anywhere]">{key}</code>)}
+                  </div>}
+                </div>
                 {prompt && (
                   <div className="grid gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -278,7 +301,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                 )}
               </FieldSet>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={readingPrompt || !!promptError}>{pending && <Spinner data-icon="inline-start" />} Save draft</Button>
+                <Button type="submit" disabled={!variables || readingPrompt || !!promptError}>{pending && <Spinner data-icon="inline-start" />} Save draft</Button>
                 {id && <Button type="button" variant="outline" disabled={dirty || readingPrompt || !!promptError} onClick={publish}>Publish saved draft</Button>}
               </div>
             </fieldset>
@@ -296,7 +319,8 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
           </CardHeader>
           <CardContent className="grid gap-3">
             <BrowserTest agentId={id} draftVersion={draftVersion} canRecord={presets && presets.recordings === true}
-              disabled={!serviceReady || pending || dirty || readingPrompt || !!promptError} />
+              variableNames={variables?.inputs ?? []}
+              disabled={!serviceReady || !variables || pending || dirty || readingPrompt || !!promptError} />
             {serviceState === "unavailable" && <Button type="button" variant="link" className="justify-self-start px-0"
               onClick={() => router.refresh()}>Refresh voice service status</Button>}
           </CardContent>

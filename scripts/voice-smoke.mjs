@@ -103,6 +103,17 @@ try {
   const noGreeting = { ...create, requestId: randomUUID(), config };
   const noGreetingDraft = await json(await owner(agentPath, noGreeting));
   assert.deepEqual(await json(await owner(agentPath, noGreeting)), noGreetingDraft);
+  const tuned = { ...config, idleTimeoutSeconds: 23, tts: { ...config.tts, speed: 1.1 },
+    systemPrompt: "Hi {{lead_name}}, ask about {{product_interest}}." };
+  const tunedDraft = await json(await owner(agentPath, { ...create, requestId: randomUUID(), config: tuned }));
+  const test = { agentId: tunedDraft.id, draftVersion: tunedDraft.draftVersion, rehearsal: "mutual_funds" };
+  assert.equal((await owner(testPath, test)).status, 422);
+  const timed = await json(await owner(testPath, { ...test, variables: { lead_name: "Riya" } }));
+  assert.deepEqual(provisioned.get(timed.callId).agent, { ...tuned, systemPrompt: "Hi Riya, ask about Mutual funds." });
+  await owner(testPath, { callId: timed.callId, reason: "ended" }, "DELETE");
+  await json(await owner(agentPath, { operation: "publish", agentId: tunedDraft.id, draftVersion: tunedDraft.draftVersion }));
+  const saved = await db.query("select configuration from agent_revisions where organization_id=$1 and agent_id=$2", [org.id, tunedDraft.id]);
+  assert.deepEqual(saved.rows[0].configuration, tuned);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, language: "invalid_code" } })).status, 400);
   assert.equal((await owner(agentPath, { operation: "create", config: { ...config, tts: { ...config.tts, apiKey: "credential" } } })).status, 400);
   assert.equal((await other(testPath, { agentId: id, draftVersion })).status, 404);

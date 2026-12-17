@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQLWrapper } from "drizzle-orm";
 import {
   check,
   boolean,
@@ -103,6 +103,24 @@ export const member = pgTable(
   },
   (t) => [index("member_user_idx").on(t.userId), uniqueIndex("member_org_user_idx").on(t.organizationId, t.userId)],
 ).enableRLS();
+export const notifications = pgTable("notifications", {
+  id: id(),
+  organizationId: uuid("organization_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  eventKey: text("event_key").notNull(),
+  event: jsonb("event").$type<import("@/features/notifications/events").InboxEvent>().notNull(),
+  createdAt: created(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("notification_recipient_event_idx").on(t.organizationId, t.userId, t.eventKey),
+  index("notification_inbox_idx").on(t.organizationId, t.userId, t.createdAt.desc(), t.id.desc()),
+  index("notification_unread_idx").on(t.organizationId, t.userId).where(sql`${t.readAt} is null`),
+  foreignKey({
+    name: "notification_membership_fk", columns: [t.organizationId, t.userId],
+    foreignColumns: [member.organizationId, member.userId],
+  }).onDelete("cascade"),
+]).enableRLS();
+
 export const pushSubscriptions = pgTable("push_subscriptions", {
   id: id(),
   organizationId: uuid("organization_id").notNull(),
@@ -163,6 +181,7 @@ export const agents = pgTable(
     agentType: text("agent_type").notNull(),
     systemPrompt: text("system_prompt"),
     firstMessage: text("first_message"),
+    idleTimeoutSeconds: integer("idle_timeout_seconds"),
     supportedLanguages: jsonb("supported_languages"),
     llmConfiguration: jsonb("llm_configuration"),
     sttConfiguration: jsonb("stt_configuration"),
@@ -280,6 +299,12 @@ export const campaigns = pgTable(
     }),
   ],
 ).enableRLS();
+// Keep the indexed expression identical in directory and campaign searches.
+export function leadSearchText(t: { firstName: SQLWrapper; lastName: SQLWrapper; email: SQLWrapper; phone: SQLWrapper }) {
+  return sql<string>`lower(${t.firstName} || ' ' || coalesce(${t.lastName}, '') || ' ' ||
+    coalesce(${t.email}, '') || ' ' || coalesce(regexp_replace(${t.phone}, '[^0-9]', '', 'g'), ''))`;
+}
+
 export const leads = pgTable(
   "leads",
   {
@@ -307,6 +332,7 @@ export const leads = pgTable(
   },
   (t) => [
     index("leads_org_status_idx").on(t.organizationId, t.status),
+    index("leads_active_search_idx").using("gin", sql`${leadSearchText(t)} gin_trgm_ops`).where(sql`${t.deletedAt} is null`),
     index("leads_org_digits_idx").on(t.organizationId, sql`regexp_replace(${t.phone}, '[^0-9]', '', 'g')`),
     index("leads_org_email_idx").on(t.organizationId, sql`lower(btrim(${t.email}))`),
     index("leads_active_recent_idx").on(t.organizationId, t.createdAt.desc(), t.id.desc()).where(sql`${t.deletedAt} is null`),

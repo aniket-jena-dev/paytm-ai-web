@@ -17,7 +17,7 @@ type History = Awaited<ReturnType<typeof leadHistory>>;
 type Call = Extract<History[number], { call: unknown }>["call"];
 const labels: Record<string, string> = { created: "Lead created", stage: "Stage changed", owner: "Owner changed",
   contact: "Contact updated", note: "Note", conversion: "Conversion", suppressed: "Do Not Call" };
-const filters: Record<string,string> = { all: "All", call: "Calls", note: "Notes", stage: "Stage changes", owner: "Ownership", created: "Lead created" };
+const filters: Record<string,string> = { all: "All", call: "Calls", note: "Notes", stage: "Stage changes", owner: "Ownership", suppressed: "Do Not Call", created: "Lead created" };
 
 function CallDetails({ call, canShare, artifacts }: { call: Call; canShare: boolean; artifacts: boolean }) {
   const agent = call.agent ?? "Agent";

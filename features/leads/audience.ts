@@ -1,9 +1,9 @@
 import "server-only";
-import { and, desc, eq, gte, lt, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { communicationConsents as consent, doNotCall, leads } from "@/db/schema";
-import type { AudienceFilters, voiceLabels } from "./filters";
+import { communicationConsents as consent, doNotCall, leads, leadSearchText } from "@/db/schema";
+import { leadSearchPattern, type AudienceFilters, type voiceLabels } from "./filters";
 
 export type VoiceEligibility = keyof typeof voiceLabels;
 
@@ -28,8 +28,6 @@ export function voiceEligibility(organizationId: string) {
 }
 
 export function leadScope(organizationId: string, filters: AudienceFilters) {
-  // strpos treats %, _ and backslashes in a search as ordinary characters.
-  const digits = filters.q && /^[+\d\s()-]+$/.test(filters.q) ? filters.q.replace(/\D/g, "") : "";
   return and(eq(leads.organizationId, organizationId), isNull(leads.deletedAt),
     filters.stage ? eq(leads.status, filters.stage) : undefined,
     filters.product ? eq(leads.productInterest, filters.product) : undefined,
@@ -39,6 +37,5 @@ export function leadScope(organizationId: string, filters: AudienceFilters) {
     filters.to ? lt(leads.createdAt, new Date(Date.parse(filters.to + "T00:00:00+05:30") + 86_400_000)) : undefined,
     filters.batch ? sql`${leads.metadata}->'contactImport'->>'batchId' = ${filters.batch}` : undefined,
     filters.voice ? sql`${voiceEligibility(organizationId)} = ${filters.voice}` : undefined,
-    filters.q ? or(sql`strpos(lower(concat_ws(' ', ${leads.firstName}, ${leads.lastName}, ${leads.email}, ${leads.phone})), lower(${filters.q})) > 0`,
-      digits.length >= 3 ? sql`strpos(regexp_replace(${leads.phone}, '[^0-9]', '', 'g'), ${digits}) > 0` : undefined) : undefined);
+    filters.q ? sql`${leadSearchText(leads)} like lower(${leadSearchPattern(filters.q)})` : undefined);
 }

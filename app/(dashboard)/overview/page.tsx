@@ -3,13 +3,17 @@ import { Suspense } from "react";
 import { ArrowUpRightIcon as ArrowUpRight } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
 import { BuildingsIcon as Building2 } from "@phosphor-icons/react/dist/ssr/Buildings";
 import { TrayIcon as Inbox } from "@phosphor-icons/react/dist/ssr/Tray";
-import { InfoIcon as Info } from "@phosphor-icons/react/dist/ssr/Info";
+import { ChartLineUpIcon } from "@phosphor-icons/react/dist/ssr/ChartLineUp";
+import { PhoneCallIcon } from "@phosphor-icons/react/dist/ssr/PhoneCall";
+import { MegaphoneIcon } from "@phosphor-icons/react/dist/ssr/Megaphone";
+import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr/UsersThree";
+import { IntakeChart } from "@/features/overview/intake-chart";
 import { getOverview } from "@/features/overview/data";
 import { OverviewFrame } from "@/features/overview/period-switch";
 import { MetricValue } from "@/features/overview/metric-value";
 import { LeadTable } from "@/features/leads/lead-table";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -53,50 +57,53 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
 
   return (
     <div className="overview-content">
-      <Card size="sm" aria-labelledby="pipeline-heading">
-        <CardHeader>
-          <CardTitle><h2 id="pipeline-heading">Onboarding pipeline · Includes samples</h2></CardTitle>
-          <CardDescription>
-            Leads received in the last {days} days. Each step counts leads at or beyond that stage.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pipeline-frame">
-          <ol className="pipeline">
-            {milestones.map(({ title, total }, index) => (
-              <li key={title}>
-                <span className="pipeline-step" aria-hidden="true">{index + 1}</span>
-                <span>{title}</span>
-                <strong><MetricValue value={total} /></strong>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
-
-      <div className="overview-metrics">
-        <section aria-label={`Results for the last ${days} days`}>
-          <dl className="metric-strip">
-            <div><dt>Completed calls</dt><dd><MetricValue value={data.callCount} /></dd>
-              <dd className="metric-detail">Excludes tests and simulations</dd>
-            </div>
-            <div>
-              <dt>Verified conversion rate</dt><dd>{verifiedRate}</dd>
-              <dd className="metric-detail">
-                {data.realTotal ? `${countFormat.format(data.verified)} of ${countFormat.format(data.realTotal)} non-sample leads`
-                  : "No non-sample leads"}
-              </dd>
-            </div>
-          </dl>
-        </section>
-        <section aria-label="Live workspace snapshot">
-          <dl className="metric-strip snapshot">
-            <div><dt>Active campaigns now</dt><dd><MetricValue value={data.campaignCount} /></dd>
-              <dd className="metric-detail">
-                <Link className="lead-link" href="/campaigns">Dry runs · {countFormat.format(data.running)} running · {countFormat.format(data.paused)} paused</Link>
-              </dd>
-            </div>
-          </dl>
-        </section>
+      <dl className="metric-strip" aria-label="Workspace results">
+        <div><dt><UsersThreeIcon weight="duotone" aria-hidden />Leads received</dt>
+          <dd><MetricValue value={data.total} /></dd>
+          <dd className="metric-detail">{countFormat.format(data.total - data.realTotal)} sample leads included</dd>
+        </div>
+        <div><dt><PhoneCallIcon weight="duotone" aria-hidden />Completed calls</dt><dd><MetricValue value={data.callCount} /></dd>
+          <dd className="metric-detail">Excludes tests and simulations</dd>
+        </div>
+        <div>
+          <dt><ChartLineUpIcon weight="duotone" aria-hidden />Verified conversion rate</dt><dd>{verifiedRate}</dd>
+          <dd className="metric-detail">
+            {data.realTotal ? `${countFormat.format(data.verified)} of ${countFormat.format(data.realTotal)} non-sample leads`
+              : "No non-sample leads"}
+          </dd>
+        </div>
+        <div><dt><MegaphoneIcon weight="duotone" aria-hidden />Active campaigns now</dt><dd><MetricValue value={data.campaignCount} /></dd>
+          <dd className="metric-detail">
+            <Link className="lead-link" href="/campaigns">Dry runs · {countFormat.format(data.running)} running · {countFormat.format(data.paused)} paused</Link>
+          </dd>
+        </div>
+      </dl>
+      <div className="overview-breakdown">
+        <Card aria-labelledby="intake-heading">
+          <CardHeader>
+            <CardTitle><h2 id="intake-heading">Lead acquisition</h2></CardTitle>
+            <CardDescription>Daily intake for the last {days} days, including samples</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <IntakeChart key={days} series={data.series} />
+          </CardContent>
+        </Card>
+        <Card aria-labelledby="pipeline-heading">
+          <CardHeader>
+            <CardTitle><h2 id="pipeline-heading">Onboarding pipeline</h2></CardTitle>
+            <CardDescription>Leads at or beyond each stage, including samples</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="pipeline">
+              {milestones.map(({ title, total }) => (
+                <li key={title}>
+                  <span>{title}</span><strong>{countFormat.format(total)}</strong>
+                  <Progress aria-label={title} value={total} max={data.total || 1} className="col-span-2 h-1.5" />
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
       </div>
 
       <Card size="sm" aria-labelledby="recent-heading">
@@ -120,14 +127,10 @@ async function OverviewContent({ days }: { days: 7 | 30 }) {
           )}
         </CardContent>
       </Card>
-      <Alert>
-        <Info weight="duotone" aria-hidden="true" />
-        <AlertDescription>
-          Verified conversion uses verified events within the range for leads received within that range.
-          Sample and archived leads are excluded from the rate.
+      <p className="text-xs text-muted-foreground">
+          Conversion counts verified events for leads received in this period. Sample and archived leads are excluded.
           {data.simulated > 0 && ` ${data.simulated} ${data.simulated === 1 ? "lead has" : "leads have"} a simulated conversion.`}
-        </AlertDescription>
-      </Alert>
+      </p>
     </div>
   );
 }

@@ -43,7 +43,7 @@ export async function PATCH(request: Request) {
     const transition = command.action === "advance" && result.status === "preview_completed" ? "completed"
       : command.action === "start" ? "started" : command.action === "pause" ? "paused"
       : command.action === "resume" ? "resumed" : null;
-    if (transition) notifyWorkspace(access.organizationId, { category: "campaigns", id: command.id, result: transition });
+    if (transition) notifyWorkspace(access.organizationId, { category: "campaigns", id: command.id, result: transition, version: result.version });
     return Response.json(result);
   } catch (error) {
     if (error instanceof CampaignError) return problem(error.message, error.status);

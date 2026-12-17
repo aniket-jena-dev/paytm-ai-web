@@ -8,20 +8,12 @@ import { Card, CardHeader, CardContent, CardDescription, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { request } from "./client";
 import { categories, type Category, type Preferences } from "./events";
 
 const defaults: Preferences = { calls: true, campaigns: true, imports: true };
 type State = "checking" | "unsupported" | "blocked" | "off" | "on" | "error";
 const labels = { checking: "Checking…", unsupported: "Unavailable", blocked: "Blocked", off: "Off", on: "On", error: "Unavailable" };
-
-async function request(organizationId: string, command: object): Promise<{ preferences?: Preferences | null; delivery?: string }> {
-  const response = await fetch("/api/notifications", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ organizationId, ...command }), signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new Error("Notifications unavailable");
-  return response.json();
-}
 
 async function existingSubscription() {
   const registration = await navigator.serviceWorker.getRegistration("/");
@@ -84,14 +76,15 @@ export function NotificationSettings({ organizationId, publicKey }: { organizati
         if (action === "disable") {
           // The browser subscription may also serve another workspace.
           setState("off");
-          setMessage("Notifications are off for this workspace.");
+          setMessage("Browser alerts are off. You can still check the bell in PAI.");
         } else if (delivery === "expired") {
           await sub.unsubscribe();
           setState("off");
           setMessage("Subscription expired. Enable notifications again.");
         } else if (delivery === "wait") setMessage("Wait 30 seconds between tests.");
-        else if (delivery === "accepted") setMessage("Test sent. Check your device notifications.");
+        else if (delivery === "accepted") setMessage("Test sent. Check the bell in PAI and your device notifications.");
         else setMessage("The push service could not accept the test. Try again later.");
+        if (action === "test" && delivery !== "wait") window.dispatchEvent(new Event("pai:notifications"));
       }
     } catch {
       setMessage("Could not complete this request. Check site permissions and try again.");
@@ -106,7 +99,7 @@ export function NotificationSettings({ organizationId, publicKey }: { organizati
         <BellIcon aria-hidden weight="duotone" className="size-5 text-primary" />Browser notifications
         <Badge variant={on ? "secondary" : "outline"}>{publicKey ? labels[state] : "Not configured"}</Badge>
       </h2></CardTitle>
-      <CardDescription>Receive alerts on this browser while signed in to this workspace. Signing out stops delivery.</CardDescription>
+      <CardDescription>The bell in PAI shows all workspace alerts. Choose which ones to also receive in this browser while signed in.</CardDescription>
     </CardHeader>
     <CardContent className="grid gap-3">
       {!publicKey ? <p className="text-sm text-muted-foreground">Web Push needs to be configured on this server.</p>

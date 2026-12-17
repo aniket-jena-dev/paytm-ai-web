@@ -17,6 +17,12 @@ export const audienceFilters = filterFields.refine((value) => !value.from || !va
 export type AudienceFilters = z.infer<typeof audienceFilters>;
 export type QueryParams = Record<string, string | string[] | undefined>;
 
+export function leadSearchPattern(query: string) {
+  const digits = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+  const term = digits || query.replace(/\s+/g, " ");
+  return "%" + term.replace(/[\\%_]/g, "\\$&") + "%";
+}
+
 export const voiceLabels = {
   eligible: "Ready for dry run",
   missing_phone: "No valid phone number",
@@ -26,7 +32,10 @@ export const voiceLabels = {
 
 export function readAudienceFilters(params: QueryParams): AudienceFilters {
   const submitted = Object.fromEntries(Object.keys(filterFields.shape)
-    .filter((key) => params[key] !== undefined && params[key] !== "")
+    .filter((key) => {
+      const value = params[key];
+      return value !== undefined && (typeof value !== "string" || value.trim() !== "");
+    })
     .map((key) => [key, params[key]]));
   return audienceFilters.parse(submitted);
 }

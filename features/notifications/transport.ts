@@ -39,6 +39,11 @@ export const pushCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.enum(["status", "test", "disable"]), organizationId: z.uuid(), endpoint }),
 ]);
 
+export const inboxCommand = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.enum(["inbox", "unread", "readAll"]), organizationId: z.uuid() }),
+  z.strictObject({ action: z.literal("read"), organizationId: z.uuid(), id: z.uuid() }),
+]);
+
 export function vapid(env = process.env) {
   const { VAPID_SUBJECT: subject, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
   if (!subject || !publicKey || !privateKey ||

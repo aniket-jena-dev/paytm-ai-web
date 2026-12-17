@@ -12,7 +12,11 @@ export async function getOverview(days: number) {
   if (!access?.active) return null;
   const organizationId = access.active.id;
   const now = new Date();
-  const since = new Date(now.getTime() - days * 86_400_000);
+  // Include today and the preceding calendar days in the workspace's IST reporting zone.
+  const offset = 330 * 60_000;
+  const day = 86_400_000;
+  const since = new Date((Math.floor((now.getTime() + offset) / day) - days + 1) * day - offset);
+  const date = sql<string>`to_char(${leads.createdAt} at time zone 'Asia/Kolkata', 'YYYY-MM-DD')`;
   const cohort = and(eq(leads.organizationId, organizationId), isNull(leads.deletedAt),
     gte(leads.createdAt, since), lte(leads.createdAt, now));
   // Aggregate before joining. Multiple conversion events for a lead must
@@ -26,11 +30,11 @@ export async function getOverview(days: number) {
     gte(conversions.createdAt, since), lte(conversions.createdAt, now),
   )).groupBy(conversions.leadId).as("events");
   const [stages, recent, [activity]] = await Promise.all([
-    db.select({ status: leads.status, total: count(),
+    db.select({ status: leads.status, date, total: count(),
       realTotal: sql<number>`count(*) filter (where not (${sampleLead}))::integer`,
       verified: sql<number>`count(*) filter (where ${events.verified} and not (${sampleLead}))::integer`,
       simulated: sql<number>`count(*) filter (where ${events.simulated})::integer`,
-    }).from(leads).leftJoin(events, eq(events.leadId, leads.id)).where(cohort).groupBy(leads.status),
+    }).from(leads).leftJoin(events, eq(events.leadId, leads.id)).where(cohort).groupBy(leads.status, date),
     db.select(leadSummary).from(leads).where(cohort)
       .orderBy(sql`${leads.createdAt} desc nulls last`, sql`${leads.id} desc nulls last`).limit(6),
     db.select({
@@ -41,7 +45,14 @@ export async function getOverview(days: number) {
       paused: sql<number>`count(*) filter (where ${campaigns.status} = 'preview_paused')::int`,
     }).from(campaigns).where(eq(campaigns.organizationId, organizationId)),
   ]);
+  const byDate = new Map<string, number>();
+  for (const row of stages) byDate.set(row.date, (byDate.get(row.date) ?? 0) + row.total);
+  const series = Array.from({ length: days }, (_, i) => {
+    const key = new Date(since.getTime() + offset + i * day).toISOString().slice(0, 10);
+    return { date: key, count: byDate.get(key) ?? 0 };
+  });
   return {
+    series,
     stages,
     recent,
     ...activity,

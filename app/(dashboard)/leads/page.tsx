@@ -41,6 +41,10 @@ async function LeadResults({ searchParams }: Props) {
   if (!data) return <WorkspaceEmpty icon={<Building2 weight="duotone" aria-hidden="true" />} title="Choose a workspace"
     description="Select a workspace from the top bar to see its leads." />;
   const query = filterQuery(filters);
+  // Updating the live query must keep the input (and its focus) mounted.
+  const filterKey = new URLSearchParams(query);
+  filterKey.delete("q");
+  filterKey.set("sort", sort);
   const pageLink = (page: number) => "/leads?" + filterQuery(filters, page) + "&sort=" + sort;
   const { total, ready, imported } = data.counts;
   const count = total.toLocaleString("en-IN");
@@ -48,7 +52,7 @@ async function LeadResults({ searchParams }: Props) {
   return <Card className="gap-4">
     <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="grid gap-1">
-        <CardTitle><h2 className="tabular-nums">{count} matching {leadLabel}</h2></CardTitle>
+        <CardTitle><h2 className="tabular-nums" aria-live="polite" aria-atomic="true">{count} matching {leadLabel}</h2></CardTitle>
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <div className="flex items-baseline gap-1">
             <dt>Ready for dry run</dt>
@@ -68,8 +72,8 @@ async function LeadResults({ searchParams }: Props) {
         </Button>
       )}
     </CardHeader>
-    <CardContent className="grid gap-4">
-      <DirectoryFilters key={query + "&sort=" + sort} filters={filters} sort={sort}
+    <CardContent className="grid min-w-0 gap-4">
+      <DirectoryFilters key={filterKey.toString()} filters={filters} sort={sort}
         stages={data.stages} products={data.products} sources={data.sources} batches={data.batches} campaigns={data.attributed} />
       {data.records.length ? <DirectoryTable query={listQuery("leads", params)} records={data.records} /> : <WorkspaceEmpty icon={<Inbox weight="duotone" aria-hidden="true" />}
         title={query ? "No matching leads" : "No leads yet"} description={query ? "Adjust or clear the filters to see more leads." : "Import a contact list to build your first audience."} />}

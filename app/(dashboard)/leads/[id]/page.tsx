@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthorizedWorkspace } from "@/lib/authorization";
 import { DoNotCallForm } from "@/features/leads/do-not-call-form";
+import { canRemoveDoNotCall } from "@/features/leads/do-not-call";
 import { getLead } from "@/features/leads/data";
 import { leadLabel, LeadStage } from "@/features/leads/lead-table";
 import { voiceLabels } from "@/features/leads/filters";
@@ -31,6 +32,7 @@ async function LeadDetails({ params, searchParams }: Props) {
   const page = Math.min(10000, Math.max(1, Math.trunc(Number(query.history) || 1)));
   const back = listQuery("leads", query);
   const operator = canAccess(access.role, "leads:edit", access.policy);
+  const manageDnc = canAccess(access.role, "leads:opt-out", access.policy);
   const artifacts = canAccess(access.role, "calls:artifacts", access.policy);
   const [members, history] = await Promise.all([
     workspaceOwners(access.organizationId, operator ? undefined : lead.assignedUserId),
@@ -44,7 +46,7 @@ async function LeadDetails({ params, searchParams }: Props) {
     contactImport: z.object({ filename: z.string(), sheet: z.string(), row: z.number() }).optional().catch(undefined),
   }).safeParse(lead.metadata).data;
   const fields = [
-    ["Outbound dry run", voiceLabels[lead.voice]], ["Lead score", lead.score?.toString() ?? "Unscored"],
+    ["Lead score", lead.score?.toString() ?? "Unscored"],
     ["Product interest", leadLabel(lead.product)], ["Acquisition source", leadLabel(lead.source)],
     ["Received", received],
     ["Preferred language", lead.preferredLanguage ?? "—"],
@@ -70,6 +72,21 @@ async function LeadDetails({ params, searchParams }: Props) {
         <p className="font-medium tabular-nums">{lead.phone ?? "No phone number"}</p>
         {page === 1 && activity === "all" && history[0]?.date && <p className="text-xs text-muted-foreground">Last activity · {workspaceTime.format(history[0].date)} IST</p>}
         </header>
+        <section className="grid min-w-0 gap-1 rounded-xl border p-3" aria-label="Outbound calling">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">Outbound</h3>
+            <Badge variant={lead.voice === "opted_out" ? "destructive" : "secondary"} className="h-auto whitespace-normal">
+              {voiceLabels[lead.voice]}
+            </Badge>
+          </div>
+          {manageDnc && lead.phone && /^\+[1-9]\d{7,14}$/.test(lead.phone) && (
+            lead.blockId && !canRemoveDoNotCall(access.role)
+              ? <p className="text-xs text-muted-foreground">Only an owner or admin can remove this workspace block.</p>
+              : !lead.blockId && lead.voice === "opted_out"
+                ? <p className="text-xs text-muted-foreground">A previous opt-out or revoked voice consent blocks this number.</p>
+                : <DoNotCallForm key={lead.blockId ?? lead.id} leadId={lead.id} expectedPhone={lead.phone} blockId={lead.blockId} />
+          )}
+        </section>
         {operator && <LeadEditor key={lead.updatedAt.toISOString()} id={lead.id} status={lead.status} version={lead.updatedAt.toISOString()}
           substage={lead.substage} owner={owner?.id ?? ""} members={members} email={lead.email} />}
         <h2 className="border-t pt-4 font-medium">Contact and acquisition</h2>
@@ -77,8 +94,6 @@ async function LeadDetails({ params, searchParams }: Props) {
             {lead.campaignId && <div><dt>Attributed campaign</dt><dd><Link className="lead-link" href={"/campaigns/" + lead.campaignId}>{lead.campaignName}</Link></dd></div>}
             {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
-          {canAccess(access.role, "leads:opt-out", access.policy) && lead.phone && /^\+[1-9]\d{7,14}$/.test(lead.phone) && lead.voice !== "opted_out" &&
-            <DoNotCallForm key={lead.id} leadId={lead.id} expectedPhone={lead.phone} />}
         </CardContent>
       </Card>
       {metadata?.contactImport && <Card size="sm"><CardHeader><CardTitle><h2>Import details</h2></CardTitle></CardHeader>

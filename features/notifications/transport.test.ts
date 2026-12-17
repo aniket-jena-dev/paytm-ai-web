@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { generateVAPIDKeys } from "web-push";
 import { notification, testNotification } from "./events";
-import { deliver, pushCommand, subscriptionSchema, vapid } from "./transport";
+import { deliver, inboxCommand, pushCommand, subscriptionSchema, vapid } from "./transport";
 
 const credentials = { subject: "mailto:qa@example.test", ...generateVAPIDKeys() };
 const device = {
@@ -22,6 +22,14 @@ test("accept only real curve points, known HTTPS push origins and nonempty prefe
     assert(!subscriptionSchema.safeParse({ ...device, endpoint }).success);
   }
   assert(!subscriptionSchema.safeParse({ ...device, keys: { ...device.keys, p256dh: "a".repeat(87) } }).success);
+});
+
+test("inbox requests cannot choose a recipient or mark arbitrary payloads as read", () => {
+  const organizationId = randomUUID();
+  assert(inboxCommand.safeParse({ action: "read", organizationId, id: randomUUID() }).success);
+  assert(!inboxCommand.safeParse({ action: "read", organizationId }).success);
+  assert(!inboxCommand.safeParse({ action: "readAll", organizationId, userId: randomUUID() }).success);
+  assert(!inboxCommand.safeParse({ action: "inbox", organizationId: "bad" }).success);
 });
 
 test("a mismatched VAPID pair disables Web Push", () => {
@@ -55,7 +63,10 @@ test("alerts link to a specific result, label simulations and omit customer info
   const call = notification({ category: "calls", kind: "simulation", result: "completed", id });
   assert.equal(call.path, "/calls/" + id);
   assert.match(call.title, /Simulated call/);
-  assert.equal(notification({ category: "campaigns", result: "paused", id }).path, "/campaigns/" + id);
+  const pause = notification({ category: "campaigns", result: "paused", id, version: 2 });
+  assert.equal(pause.path, "/campaigns/" + id);
+  assert.equal(pause.tag, notification({ category: "campaigns", result: "paused", id, version: 2 }).tag);
+  assert.notEqual(pause.tag, notification({ category: "campaigns", result: "paused", id, version: 4 }).tag);
   assert.equal(notification({ category: "imports", id }).path, "/leads?batch=" + id);
   assert.deepEqual(Object.keys(call).sort(), ["body", "path", "tag", "title"]);
 });
