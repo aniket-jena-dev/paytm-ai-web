@@ -28,7 +28,7 @@ async function CallContent({ params, searchParams }: Props) {
     const row = await callMetadata(access.organizationId, id);
     if (!row) notFound();
     const label = row.kind === "phone_test" ? "Phone simulation" : row.kind === "ivr_test" ? "IVR test"
-      : row.kind === "browser_test" ? "Browser test" : row.simulated ? "Sample call" : "Call";
+      : row.kind === "browser_test" ? "Browser call" : row.simulated ? "Sample call" : "Call";
     return <div className="grid gap-4">
       <header className="page-heading">
         <Link className="lead-link" href={back}>Back to calls</Link>
@@ -58,13 +58,13 @@ async function CallContent({ params, searchParams }: Props) {
   const awaiting = ["connecting", "connected", "ending"].includes(call.status) ||
     (call.justEnded &&
       ((call.captureRequested && !recorded && !call.recordingFailed) || ((call.captureRequested || call.transcriptRequested) && !transcript)));
-  const unavailable = call.recordingFailed ? "Recording could not be stored." : call.captureRequested ? "No recording is available yet." : "Recording was disabled for this test.";
+  const unavailable = call.recordingFailed ? "Recording could not be stored." : call.captureRequested ? "No recording is available yet." : "Recording was disabled for this call.";
   return (
     <div className="grid gap-4">
       <header className="page-heading">
         <Button asChild size="sm" variant="outline" className="mb-3"><Link href={back}>Back to calls</Link></Button>
-        <h1 tabIndex={-1} data-page-path={"/calls/" + id} className="[overflow-wrap:anywhere]">{call.name ?? "Browser test call"}</h1>
-        <p>Browser test · <span className="capitalize">{call.status}</span>{call.duration !== null && " · " + durationLabel(call.duration)}
+        <h1 tabIndex={-1} data-page-path={"/calls/" + id} className="[overflow-wrap:anywhere]">{call.name ?? "Browser call"}</h1>
+        <p>Browser call · <span className="capitalize">{call.status}</span>{call.duration !== null && " · " + durationLabel(call.duration)}
           {call.startedAt && " · " + workspaceTime.format(call.startedAt) + " IST"}</p>
         <p className="[overflow-wrap:anywhere]">{[call.provider, call.model].filter(Boolean).join(" · ")}</p>
         {call.outcome && <p>{call.outcome}</p>}

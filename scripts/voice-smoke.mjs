@@ -92,9 +92,9 @@ try {
   await workspace(other, "other-voice-");
   assert.equal((await owner(agentPath, { operation: "create", config }, "POST", "https://elsewhere.example")).status, 403);
   const agentPage = await (await owner("/agents/new", undefined, "GET")).text();
-  assert(agentPage.includes("Paytm Money demat onboarding rehearsal"), "New agent editor should prefill the Paytm demo prompt");
+  assert(agentPage.includes("Paytm Money demat onboarding"), "New agent editor should prefill the Paytm prompt");
   const meeraPage = await (await owner("/agents/new?template=meera", undefined, "GET")).text();
-  assert(meeraPage.includes("Meera") && meeraPage.includes("Digital silver on Paytm"), "Meera has a separate campaign draft");
+  assert(meeraPage.includes("Meera") && meeraPage.includes("DIGITAL SILVER ON PAYTM"), "Meera has a separate campaign draft");
   const create = { operation: "create", requestId: randomUUID(), config: { ...config, firstMessage: "Legacy greeting" } };
   let { id, draftVersion } = await json(await owner(agentPath, create));
   assert.deepEqual(await json(await owner(agentPath, create)), { id, draftVersion });
@@ -159,7 +159,7 @@ try {
   await db.query(`insert into calls (organization_id, direction, status, ended_at, extracted_data)
     values ($1, 'outbound', 'completed', now(), '{"simulated": true}'::jsonb)`, [org.id]);
   const list = await (await owner("/calls", undefined, "GET")).text();
-  assert(list.includes("Browser test") && list.includes("completed") && list.includes("Sample call"));
+  assert(list.includes("Browser call") && list.includes("completed") && list.includes("Sample call"));
   const tests = await (await owner("/calls?kind=test&status=completed&agent=" + id, undefined, "GET")).text();
   assert(tests.includes("/calls/" + call.callId));
   assert(!(await (await owner("/calls?kind=sample", undefined, "GET")).text()).includes("/calls/" + call.callId));

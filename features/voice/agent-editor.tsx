@@ -194,7 +194,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
     <div className={id ? "agent-studio" : "agent-studio new-draft"}>
       <Card className="agent-draft min-w-0">
         <CardHeader><CardTitle><h2>Draft configuration</h2></CardTitle>
-          <CardDescription>{dirty ? "Unsaved changes. Save the draft to test or publish it." : "Choose voice settings and review the prompt before saving."}</CardDescription>
+          <CardDescription>{dirty ? "Unsaved changes. Save before starting a call or publishing." : "Choose voice settings and review the prompt before saving."}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} onChange={(event) => {
@@ -256,7 +256,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                 <FieldLegend className="mb-0">System prompt</FieldLegend>
                 {prompt !== paytmCampaignPrompt && (
                   <Button type="button" size="sm" variant="outline" className="justify-self-start"
-                    onClick={usePaytmPrompt} disabled={readingPrompt}>Use Paytm Money demo prompt</Button>
+                    onClick={usePaytmPrompt} disabled={readingPrompt}>Use Paytm Money prompt</Button>
                 )}
                 <Field data-invalid={!!promptError}>
                   <FieldLabel htmlFor={fieldId + "-prompt-file"}>Upload prompt file</FieldLabel>
@@ -278,7 +278,7 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
                   <h3 className="font-medium">Runtime variables</h3>
                   <FieldDescription>
                     Use {"{{agent_name}}"}, {"{{product_interest}}"}, {"{{language}}"}, {"{{date}}"} or {"{{time}}"} (IST).
-                    Add custom fields like {"{{lead_name}}"} in your file and supply sample values in the voice test.
+                    Add custom fields like {"{{lead_name}}"} in your file and enter values before the call.
                   </FieldDescription>
                   {!variables && <p role="alert" className="text-destructive">Use up to 16 variable names with letters, digits or underscores. Start each name with a letter.</p>}
                   {variables && <div className="flex flex-wrap gap-1">
@@ -312,10 +312,10 @@ export function AgentEditor({ id, version, initial, serviceState, presets }: {
       </Card>
       {id && (
         <Card id={"test-" + id} className="agent-test-panel min-w-0 scroll-mt-4">
-          <CardHeader><CardTitle><h2>Browser voice test</h2></CardTitle>
-            <CardDescription>{serviceState === "unconfigured" ? "Configure the voice service to enable testing." : serviceState === "unavailable"
+          <CardHeader><CardTitle><h2>Browser call</h2></CardTitle>
+            <CardDescription>{serviceState === "unconfigured" ? "Configure the voice service to enable browser calls." : serviceState === "unavailable"
               ? "PAI could not reach the authenticated voice service. Check that it is running and refresh." : dirty
-              ? "Save your changes before testing." : "Connect your microphone to test the saved draft."}</CardDescription>
+              ? "Save your changes before starting a call." : "Speak with the saved agent using your microphone."}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <BrowserTest agentId={id} draftVersion={draftVersion} canRecord={presets && presets.recordings === true}

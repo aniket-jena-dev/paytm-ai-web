@@ -9,14 +9,14 @@ import { terminalStatuses, voiceConnection, voiceRehearsal } from "@/features/vo
 import { problem, readBody, readJson, sameOrigin, voiceAdmin, voiceService } from "@/features/voice/server";
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return problem("Open PAI at its configured address before starting a browser test.", 403);
+  if (!sameOrigin(request)) return problem("Open PAI at its configured address before starting a browser call.", 403);
   const workspace = await voiceAdmin();
   if (!workspace) return problem("Workspace owner or admin access required.", 403);
   const input = z.strictObject({
     agentId: z.uuid(), draftVersion: z.iso.datetime(), rehearsal: voiceRehearsal.optional(), capture: z.literal(true).optional(),
     transcriptOnly: z.literal(true).optional(), variables: runtimeValues.optional(),
   }).refine(({ capture, transcriptOnly }) => !(capture && transcriptOnly)).safeParse(await readJson(request, 16 * 1024));
-  if (!input.success) return problem("Invalid agent or rehearsal.", 400);
+  if (!input.success) return problem("Invalid agent or conversation topic.", 400);
   const agent = await findAgent(workspace.id, input.data.agentId);
   if (!agent) return problem("Agent not found.", 404);
   const config = savedConfig(agent);
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (!prompt) return problem("Check the saved prompt and supply a sample value for every runtime variable.", 422);
   const snapshot = { ...config.data, systemPrompt: prompt };
   if (input.data.rehearsal === "hindi_gold" && !["en-hi", "hi-IN"].includes(config.data.language)) {
-    return problem("Choose a Hindi or English–Hindi voice preset for this rehearsal.", 409);
+    return problem("Choose a Hindi or English–Hindi voice preset for this conversation.", 409);
   }
   const service = voiceService();
   if (!service) return problem("Voice service is not configured.", 503);

@@ -33,7 +33,7 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
         <h1 tabIndex={-1} data-page-path="/agents">AI Agents</h1>
         <Button asChild className="mobile-tap"><Link href="/agents/new"><Plus weight="bold" aria-hidden="true" data-icon="inline-start" />New agent</Link></Button>
       </div>
-      <p>Test a saved draft before publishing a revision for campaigns.</p>
+      <p>Talk to an agent before publishing a revision for campaigns.</p>
     </header>
     <Card>
       <CardContent className="grid min-w-0 gap-4">
@@ -64,7 +64,7 @@ async function AgentsContent({ searchParams }: DirectoryProps) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="ghost" className="mobile-tap"><Link href={"/calls?agent=" + agent.id}><History weight="duotone" aria-hidden="true" data-icon="inline-start" />Calls</Link></Button>
-                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test-" + agent.id}><Mic weight="duotone" aria-hidden="true" data-icon="inline-start" />Test agent</Link></Button>
+                <Button asChild variant="outline" className="mobile-tap"><Link href={"/agents/" + agent.id + "#test-" + agent.id}><Mic weight="duotone" aria-hidden="true" data-icon="inline-start" />Browser call</Link></Button>
               </div>
             </li>
           ))}

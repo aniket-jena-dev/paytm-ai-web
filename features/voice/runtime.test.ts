@@ -11,10 +11,12 @@ const agent = {
   systemPrompt: "You are {{agent_name}}. {{ lead_name }} wants {{product_interest}} on {{date}}. Use {{language}}.",
 };
 
-test("Meera's upload and new draft share a complete five-field rehearsal template", async () => {
+test("Meera's upload and new draft share a complete five-field campaign template", async () => {
   const source = await readFile("public/prompts/meera-paytm-investments.md", "utf8");
   const template = await readPromptFile(new File([source], "meera.md"));
   assert.equal(template, source.trimEnd());
+  assert.doesNotMatch(template, /rehearsal|practice call|simulation|\b(?:demo|test)\b/i);
+  assert.match(template, /Meera, PAI’s AI assistant/);
   assert.deepEqual(promptVariables(template), {
     automatic: ["language", "product_interest"], inputs: ["prior_enquiry", "current_offer", "handoff"],
   });

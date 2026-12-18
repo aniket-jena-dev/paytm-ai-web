@@ -84,7 +84,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
   const [rehearsal, setRehearsal] = useState("unknown");
   const [samples, setSamples] = useState<Record<string, string>>({
-    prior_enquiry: "Unverified", current_offer: "No verified offer", handoff: "Unavailable in this rehearsal",
+    prior_enquiry: "Unverified", current_offer: "No verified offer", handoff: "Unavailable",
   });
   const [requestedCapture, setCapture] = useState("both");
   const capture = !canRecord && requestedCapture === "both" ? "text" : requestedCapture;
@@ -96,7 +96,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
     if (output.current) output.current.srcObject = null;
     setActive(false);
     setPlaybackBlocked(false);
-    setStatus(message ? "Connection ended" : "Test ended");
+    setStatus(message ? "Connection ended" : "Call ended");
     if (message) setError(message);
   }, []);
 
@@ -140,7 +140,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
     setStatus("Waiting for microphone permission");
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-        finish(attempt, "Browser voice testing requires WebRTC and a secure origin.");
+        finish(attempt, "Browser calling requires WebRTC and a secure origin.");
         return;
       }
       try {
@@ -154,7 +154,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
       }
       if (attempt.stopped) { attempt.stream.getTracks().forEach((track) => track.stop()); return; }
       for (const track of attempt.stream.getAudioTracks()) {
-        track.onended = () => finish(attempt, "Microphone disconnected. Check the device and start a new test.");
+        track.onended = () => finish(attempt, "Microphone disconnected. Check the device and start a new call.");
       }
       setStatus("Starting voice session");
       const provision = await fetch(sessionsUrl, {
@@ -214,7 +214,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
       });
       if (!response.ok) {
         finish(attempt, response.status === 409
-          ? "This audio session has expired. Start a new test."
+          ? "This audio session has expired. Start a new call."
           : "The voice service rejected the browser audio connection.");
         return;
       }
@@ -229,16 +229,16 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
   return (
     <div className="grid gap-3">
       <Field>
-        <FieldLabel htmlFor={id + "-rehearsal"}>Synthetic lead for rehearsal</FieldLabel>
+        <FieldLabel htmlFor={id + "-rehearsal"}>Conversation topic</FieldLabel>
         <ChoiceSelect id={id + "-rehearsal"} value={rehearsal} onValueChange={setRehearsal} disabled={active || disabled}
           className="min-h-11 w-full min-w-0" options={[
-            ["unknown", "No recorded interest · Agent speaks first"], ["", "Open conversation · I’ll speak first"],
+            ["unknown", "General enquiry · Agent speaks first"], ["", "Open conversation · I’ll speak first"],
             ["digital_gold", "Digital gold interest"], ["digital_silver", "Digital silver interest"],
             ["mutual_funds", "Mutual fund interest"], ["hindi_gold", "Digital gold · Prefers Hindi"],
           ]} />
       </Field>
       <Field>
-        <FieldLabel htmlFor={id + "-capture"}>Save with this test</FieldLabel>
+        <FieldLabel htmlFor={id + "-capture"}>Save with this call</FieldLabel>
         <ChoiceSelect id={id + "-capture"} className="min-h-11 w-full min-w-0" value={capture}
           disabled={active || disabled} onValueChange={setCapture} options={[
             ["off", "Call details only"], ["text", "Transcript only"],
@@ -247,7 +247,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
       </Field>
       {variableNames.length > 0 && <FieldSet>
         <FieldLegend>Runtime values</FieldLegend>
-        <FieldDescription>Use synthetic details. These values are saved with this test.</FieldDescription>
+        <FieldDescription>Use fictional details only. These values are saved with the call.</FieldDescription>
         <FieldGroup className="gap-3">{variableNames.map(name => <Field key={name}>
           <FieldLabel className="[overflow-wrap:anywhere]" htmlFor={id + name}>{name}</FieldLabel>
           <Input id={id + name} required maxLength={120} disabled={active}
@@ -256,7 +256,7 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
         </Field>)}</FieldGroup>
       </FieldSet>}
       <p className="text-xs text-muted-foreground">
-        {canRecord ? "Use synthetic information only. Workspace members with call access can review saved tests."
+        {canRecord ? "Keep personal information private. Workspace members with call access can review saved calls."
           : canRecord === undefined ? "Could not check recording availability. Refresh when the voice service is online."
           : "This voice service has no audio storage configured. You can still save a transcript."}
       </p>
@@ -293,11 +293,11 @@ export function BrowserTest({ agentId, draftVersion, canRecord, disabled, variab
         )}
         {active ? (
           <Button type="button" variant="outline" onClick={() => { if (running.current) finish(running.current); }}>
-            <PhoneOff weight="duotone" aria-hidden="true" data-icon="inline-start" /> End test
+            <PhoneOff weight="duotone" aria-hidden="true" data-icon="inline-start" /> End call
           </Button>
         ) : (
           <Button type="button" disabled={disabled} onClick={start}>
-            <Mic weight="duotone" aria-hidden="true" data-icon="inline-start" /> Test saved agent
+            <Mic weight="duotone" aria-hidden="true" data-icon="inline-start" /> Start browser call
           </Button>
         )}
         {active && status !== "Connected" && <Spinner aria-hidden="true" />}

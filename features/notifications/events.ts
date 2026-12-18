@@ -21,7 +21,7 @@ export function notification(event: InboxEvent) {
     case "test":
       return { ...testNotification, tag };
     case "calls": {
-      const kind = { browser: "Browser test", ivr: "IVR test", simulation: "Simulated call" }[event.kind];
+      const kind = { browser: "Browser call", ivr: "IVR test", simulation: "Simulated call" }[event.kind];
       return { tag, title: kind + " " + event.result, body: "Open PAI to review the result.", path: "/calls/" + event.id };
     }
     case "campaigns":

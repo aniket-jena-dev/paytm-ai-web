@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { WorkspaceEmpty } from "@/components/workspace-empty";
 import Loading from "../loading";
 
-const kinds: Record<string, string> = { test: "Browser test", simulation: "Phone simulation", ivr: "IVR test", sample: "Sample call", production: "Production" };
+const kinds: Record<string, string> = { test: "Browser call", simulation: "Phone simulation", ivr: "IVR test", sample: "Sample call", production: "Production" };
 const statuses = {
   unknown: "Unconfirmed",
   completed: "Completed", failed: "Failed", cancelled: "Cancelled", connecting: "Connecting",
@@ -43,7 +43,7 @@ async function CallRecords({ searchParams }: DirectoryProps) {
       ]} />
     {agent && <p className="text-sm text-muted-foreground">Showing calls for the selected agent. <Link className="lead-link" href="/calls">Show all calls</Link></p>}
     {!rows.length ? <WorkspaceEmpty icon={<Phone weight="duotone" aria-hidden="true" />} title={filtered ? "No matching calls" : "No calls yet"}
-      description={filtered ? "Clear the filters to review all calls." : "Your first browser test will appear here."} /> :
+      description={filtered ? "Clear the filters to review all calls." : "Your first browser call will appear here."} /> :
       <ul aria-label="Workspace call history" className="directory-rows">
         {rows.slice(0, pageSize).map((call) => <li key={call.id} id={call.id} tabIndex={-1} className="call-row">
           <div className="grid min-w-0 gap-1">
@@ -79,7 +79,7 @@ export default function Calls(props: DirectoryProps) {
   return <>
     <header className="page-heading">
       <h1 tabIndex={-1} data-page-path="/calls">Calls</h1>
-      <p>Review outcomes, recordings and transcripts. Browser tests stay separate from campaign metrics.</p>
+      <p>Review outcomes, recordings and transcripts. Browser calls stay separate from campaign metrics.</p>
     </header>
     <Suspense fallback={<Loading />}><CallRecords {...props} /></Suspense>
   </>;

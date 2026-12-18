@@ -32,8 +32,8 @@ export function Providers() {
 }
 
 const cases = [
-  ["Mutual funds", "What’s the difference between a SIP and a lump sum?", "Rehearse how an agent explains payment frequency, handles a question about risk and leaves fund selection to a qualified adviser."],
-  ["Digital gold and silver", "Where can I see the price before I buy?", "Test whether the agent can explain where to check a quote in the app without predicting prices or placing an order."],
+  ["Mutual funds", "What’s the difference between a SIP and a lump sum?", "Hear how an agent explains payment frequency, handles a question about risk and leaves fund selection to a qualified adviser."],
+  ["Digital gold and silver", "Where can I see the price before I buy?", "Hear the agent explain where to check a quote in the app without predicting prices or placing an order."],
   ["Demat onboarding", "I’m stuck at verification. Can someone help?", "Practise recognising an account issue. Give a teammate the context to follow up without asking the caller for an OTP."],
 ] as const;
 
@@ -77,7 +77,7 @@ const questions = [
   ["Who can access recordings?", "Workspace permissions control access to call recordings and transcripts. Audio is stored privately when recording is enabled. Share links give access to anyone with the link until it expires."],
   ["How do I import contacts?", "Upload a CSV or Excel workbook with name and phone_number columns. Review the matches and issues before confirming the import. Extra fields can be kept as lead metadata."],
   ["What services can I use?", "PAI connects to a Pipecat voice service. Your configured providers determine the available models and voices, including Gemini, Deepgram, Google Cloud and Cartesia."],
-  ["Can a campaign call my contacts today?", "You can prepare and simulate campaigns. Live outbound telephony remains disabled. A browser test never places a phone call."],
+  ["Can a campaign call my contacts today?", "You can prepare and simulate campaigns. Live outbound telephony remains disabled. Browser calls stay in the browser."],
 ];
 
 export function Questions() {
