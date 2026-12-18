@@ -16,7 +16,10 @@ test("Meera's upload and new draft share a complete five-field campaign template
   const template = await readPromptFile(new File([source], "meera.md"));
   assert.equal(template, source.trimEnd());
   assert.doesNotMatch(template, /rehearsal|practice call|simulation|\b(?:demo|test)\b/i);
-  assert.match(template, /Meera, PAI’s AI assistant/);
+  assert.match(template, /I’m Meera, an AI assistant from PAI/);
+  assert.match(template, /A question in another language is NOT a new preference/);
+  assert.match(template, /senior investment advisor/);
+  assert.match(template, /सीनियर एडवाइज़र/);
   assert.match(template, /SIP stands for Systematic Investment Plan/);
   assert.deepEqual(promptVariables(template), {
     automatic: ["language", "product_interest"], inputs: ["prior_enquiry", "current_offer", "handoff"],
