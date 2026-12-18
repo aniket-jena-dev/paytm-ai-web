@@ -17,6 +17,7 @@ test("Meera's upload and new draft share a complete five-field campaign template
   assert.equal(template, source.trimEnd());
   assert.doesNotMatch(template, /rehearsal|practice call|simulation|\b(?:demo|test)\b/i);
   assert.match(template, /Meera, PAI’s AI assistant/);
+  assert.match(template, /SIP stands for Systematic Investment Plan/);
   assert.deepEqual(promptVariables(template), {
     automatic: ["language", "product_interest"], inputs: ["prior_enquiry", "current_offer", "handoff"],
   });
